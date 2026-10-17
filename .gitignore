@@ -24,5 +24,16 @@ dist/
 *.ntvs*
 *.njsproj
 *.sln
-*.sw?
 *.env
+
+# Next.js build output
+.next/
+out/
+build/
+
+# Legacy backup
+_legacy_vite/
+
+# Temporary screenshots / test artifacts
+/*.png
+
