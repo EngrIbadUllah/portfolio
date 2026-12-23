@@ -6,7 +6,7 @@ The public portfolio and Studio use the same Node.js API on Vercel. A signed-in 
 
 ## Contact
 
-The contact form writes the name, reply address and message to the private inbox before the browser sends the notification using FormSubmit’s AJAX endpoint. FormSubmit requires the recipient to activate the form by email. Studio records the result reported by the browser and offers a retry for failures. Acceptance does not prove delivery to the mailbox. The recipient is fixed in the contact form integration. Messages are separate from public content, with a 500-message capacity. Delete old messages in Studio when needed. FormSubmit retains a separate copy for 30 days as explained in its [documentation](https://formsubmit.co/documentation).
+The contact form writes the name, reply address and message to the private inbox before the browser sends the notification using FormSubmit’s AJAX endpoint. In **Messages → Email notifications**, choose **Request activation** and follow the FormSubmit link sent to Gmail to activate delivery. Studio records the result reported by the browser and offers a retry for failures. Acceptance does not prove delivery to the mailbox. The recipient is fixed in the contact form integration. Messages are separate from public content, with a 500-message capacity. Delete old messages in Studio when needed. FormSubmit retains a separate copy for 30 days as explained in its [documentation](https://formsubmit.co/documentation).
 
 ## Deployment
 

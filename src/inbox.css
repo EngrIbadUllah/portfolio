@@ -178,3 +178,37 @@
     padding-inline: 9px;
   }
 }
+.mail-setup {
+  margin: 14px 0 20px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.mail-setup summary {
+  cursor: pointer;
+  color: var(--accent);
+  width: fit-content;
+  font-weight: 550;
+}
+.mail-setup p {
+  max-width: 62ch;
+  margin-top: 8px;
+}
+.mail-setup button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 5px;
+  border: 1px solid var(--border);
+  color: var(--ink);
+  padding: 9px 14px;
+  border-radius: 9px;
+}
+.mail-setup button:hover {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.mail-setup small {
+  font-size: 12px;
+  color: var(--soft);
+}

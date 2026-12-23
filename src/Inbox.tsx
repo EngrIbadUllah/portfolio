@@ -112,6 +112,34 @@ export function Inbox() {
           <RefreshCw size={15} /> Refresh
         </button>
       </div>
+      <details className="mail-setup">
+        <summary>Email notifications</summary>
+        <p>
+          FormSubmit sends a copy to ibadullahse@gmail.com. For first-time setup, request activation
+          and follow the link in Gmail. Check Spam if needed. Then open a saved message and choose
+          Retry email.
+        </p>
+        <form
+          action="https://formsubmit.co/ibadullahse@gmail.com"
+          method="post"
+          target="_blank"
+          rel="noopener"
+        >
+          <input type="hidden" name="name" value="Portfolio Studio" />
+          <input
+            type="hidden"
+            name="message"
+            value="Email setup test for the contact form on www.ibadullah.tech."
+          />
+          <input type="hidden" name="_subject" value="Portfolio email setup" />
+          <button type="submit">
+            <Mail size={15} /> Request activation
+          </button>
+        </form>
+        <small>
+          Opens FormSubmit in a new tab. This sends a test only, with no visitor details.
+        </small>
+      </details>
       {error && (
         <p className="mail-error" role="alert">
           {error}

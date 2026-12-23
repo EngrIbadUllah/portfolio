@@ -16,6 +16,7 @@ export async function page(admin) {
       "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://formsubmit.co; form-action 'self'",
   }
   if (admin) {
+    headers['Content-Security-Policy'] += ' https://formsubmit.co'
     headers['X-Robots-Tag'] = 'noindex, nofollow'
     return new Response(
       shell.replace('<title>Portfolio</title>', '<title>Portfolio Studio</title>'),
