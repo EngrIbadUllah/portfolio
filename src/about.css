@@ -1,0 +1,220 @@
+#about {
+  padding-block: clamp(44px, 6.5svh, 90px) clamp(65px, 8.3svh, 120px);
+}
+#about .chapter-heading {
+  margin-bottom: clamp(29px, 4.4svh, 54px);
+}
+#about .chapter-title {
+  margin-top: 12px;
+}
+#about .chapter-title h2 {
+  font:
+    670 clamp(44px, min(5.6vw, 8.3svh), 84px)/1.04 Inter,
+    sans-serif;
+  margin-left: -0.055em;
+  letter-spacing: -0.065em;
+}
+.profile-story {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.96fr);
+  align-items: center;
+  gap: clamp(36px, 6.1vw, 106px);
+}
+.profile-story[data-city='false'] {
+  grid-template-columns: minmax(0, 78ch);
+}
+#about .profile-story-text p:first-child {
+  color: var(--ink);
+  font:
+    570 clamp(24px, 2.35vw, 37px)/1.28 Inter,
+    sans-serif;
+  letter-spacing: -0.044em;
+}
+#about .profile-story-text p + p {
+  margin-top: clamp(15px, 1.6vw, 23px);
+  color: var(--soft);
+  font:
+    425 clamp(15px, 1.17vw, 19px)/1.66 Inter,
+    sans-serif;
+  letter-spacing: -0.017em;
+  max-width: 58ch;
+}
+.profile-links {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin-top: clamp(20px, 2vw, 32px);
+}
+.profile-links a {
+  font:
+    555 14px/1.5 Inter,
+    sans-serif;
+  letter-spacing: -0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding: 5px 0;
+}
+.profile-links a svg {
+  color: var(--accent);
+}
+.profile-links a:hover {
+  border-color: currentColor;
+  color: var(--purple);
+}
+.profile-links a:hover svg {
+  transform: translate(2px, -2px);
+}
+.islamabad {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  margin: 0;
+  border-radius: clamp(13px, 1.5vw, 22px);
+  background: #cbdefb;
+  aspect-ratio: 620/358;
+}
+.islamabad > svg {
+  width: 100%;
+  height: 100%;
+}
+.islamabad figcaption {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #09255c;
+  top: 6%;
+  left: 4.3%;
+  font: 600 clamp(10px, 0.8vw, 14px)/1.4 var(--mono);
+  max-width: 75%;
+}
+.profile-study {
+  display: grid;
+  grid-template-columns: minmax(0, 0.36fr) minmax(0, 1.64fr);
+  gap: 26px;
+  margin-top: clamp(39px, 6.2svh, 72px);
+  border-top: 1px solid var(--line);
+  padding-top: 27px;
+}
+.profile-study h3 {
+  align-self: start;
+  gap: 9px;
+}
+.profile-study ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 5%;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.profile-study li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-left: 23px;
+}
+.profile-study li::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  border-radius: 100%;
+}
+.profile-study li::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: 2px;
+  left: 3.5px;
+  width: 1px;
+  background: var(--line);
+}
+.profile-study li span {
+  color: var(--soft);
+  font: 500 12px/1.5 var(--mono);
+  letter-spacing: -0.025em;
+}
+.profile-study strong {
+  font:
+    610 clamp(17px, 1.45vw, 24px)/1.26 Inter,
+    sans-serif;
+  letter-spacing: -0.035em;
+  margin-top: 10px;
+}
+#about .profile-study li p {
+  color: var(--soft);
+  font-size: 15px;
+  margin-top: 4px;
+}
+@media (max-width: 990px) {
+  .profile-story {
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+  }
+  .profile-study {
+    grid-template-columns: 1fr;
+    gap: 21px;
+  }
+}
+@media (max-width: 790px) {
+  #about {
+    padding-block: 42px 58px;
+  }
+  #about .chapter-title h2 {
+    font-size: clamp(32px, 9vw, 50px);
+  }
+  .profile-story {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  #about .profile-story-text p:first-child {
+    font-size: clamp(22px, 5.4vw, 28px);
+  }
+  .profile-links {
+    margin-top: 16px;
+  }
+  .islamabad {
+    max-width: 540px;
+    width: 100%;
+    justify-self: center;
+  }
+  .profile-study {
+    margin-top: 33px;
+    padding-top: 23px;
+  }
+}
+@media (max-width: 580px) {
+  .profile-study ol {
+    grid-template-columns: 1fr;
+    gap: 21px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chapter-in .islamabad {
+    animation: chapter-arrive 0.78s 0.15s cubic-bezier(0.2, 0.8, 0.27, 1) backwards;
+  }
+  .chapter-in .sky-birds {
+    animation: passing-birds 15s ease-in-out infinite alternate;
+  }
+  .chapter-in .profile-study li::after {
+    transform-origin: top;
+    animation: stretch-stem 0.75s 0.32s ease backwards;
+  }
+}
+@keyframes stretch-stem {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes passing-birds {
+  to {
+    transform: translate(38px, -23px);
+  }
+}

@@ -1,0 +1,232 @@
+.portrait {
+  width: 59%;
+  position: absolute;
+  right: -4%;
+  top: 0;
+  bottom: 0;
+  isolation: isolate;
+  pointer-events: none;
+}
+.sky {
+  position: absolute;
+  inset: 0 -12% 0 -20%;
+  background:
+    radial-gradient(ellipse 61% 72% at 55% 54%, #244eff44, transparent 77%),
+    radial-gradient(#a9b7ff25 0.7px, transparent 1px) 0 0/21px 21px;
+  mask-image: radial-gradient(ellipse at center, black 6%, #000b 53%, transparent 81%);
+}
+.flow {
+  position: absolute;
+  inset: 0 auto 0 -29%;
+  width: 150%;
+  height: 100%;
+  mask-image: linear-gradient(90deg, transparent, #000 32%);
+  animation: emerge 1.2s 0.04s both;
+}
+.person {
+  position: absolute;
+  bottom: -3.8%;
+  left: 50%;
+  height: 101%;
+  width: auto;
+  transform: translateX(-50%);
+  filter: grayscale(1) contrast(1.18) brightness(0.99) drop-shadow(0 15px 18px #04092166);
+  mask-image: linear-gradient(#000 70%, #000f 75%, #000a 86%, transparent 96%);
+  animation: emerge 0.94s both;
+}
+.portrait:after {
+  content: '';
+  position: absolute;
+  inset: auto -10% 0 -10%;
+  height: 24%;
+  background: linear-gradient(transparent 3%, var(--bg) 100%);
+  pointer-events: none;
+}
+@keyframes emerge {
+  from {
+    opacity: 0;
+    translate: 0 13px;
+  }
+}
+.photo-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(70%, calc(var(--hero) * 0.65));
+  aspect-ratio: 4/5;
+  overflow: hidden;
+  border-radius: 48% 48% 10px 10px;
+  box-shadow: 0 10px 80px #07091a55;
+}
+.photo-frame img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+.scene {
+  position: absolute;
+  right: 6.7%;
+  bottom: 5.1%;
+  display: inline-flex;
+  align-items: center;
+  pointer-events: auto;
+  z-index: 3;
+  gap: 4px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--bg) 68%, transparent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+.scene span {
+  font: 500 10px var(--mono);
+  letter-spacing: 0.09em;
+  width: 83px;
+  text-align: center;
+}
+.scene button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  aspect-ratio: 1;
+  color: var(--sub);
+  border-radius: 4px;
+}
+.scene svg {
+  width: 16px;
+}
+.scene .pause {
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+}
+.scene .pause svg {
+  width: 13px;
+}
+.scene button:hover {
+  background: var(--border);
+  color: var(--ink);
+}
+@media (min-width: 741px) {
+  .portrait {
+    max-height: min(68vw, 870px);
+    top: auto;
+    height: 100%;
+  }
+  .portrait:has(.photo-frame) {
+    max-height: none;
+  }
+}
+@media (max-width: 960px) {
+  .portrait {
+    right: -5%;
+  }
+  .scene {
+    right: 9%;
+  }
+}
+@media (max-width: 740px) {
+  .portrait {
+    top: auto;
+    right: auto;
+    position: relative;
+    width: 100%;
+    height: min(103vw, 525px);
+    margin-top: 2px;
+  }
+  .scene {
+    right: 0;
+    bottom: 13px;
+  }
+  .person {
+    height: 103%;
+  }
+  .flow {
+    width: 148%;
+    left: -23%;
+    mask-image: none;
+  }
+  .photo-frame {
+    width: min(76%, 357px);
+  }
+  .scene span {
+    font-size: 9px;
+    width: 73px;
+  }
+  .scene button {
+    width: 29px;
+  }
+}
+.code-scene {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  container-type: inline-size;
+  animation: emerge 0.6s ease both;
+}
+.code-scene::before {
+  content: '';
+  position: absolute;
+  inset: 4% 0;
+  background:
+    linear-gradient(90deg, var(--border) 1px, transparent 1px) center/41px 41px,
+    linear-gradient(0deg, var(--border) 1px, transparent 1px) center/41px 41px;
+  mask-image: radial-gradient(ellipse, #000 25%, transparent 73%);
+  opacity: 0.55;
+}
+.code-fragment {
+  position: absolute;
+  top: 17%;
+  left: 2%;
+  font: 500 clamp(10px, 2.03cqw, 17px)/1.87 var(--mono);
+  counter-reset: line;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  width: 37%;
+  overflow-wrap: anywhere;
+}
+.code-fragment span {
+  display: block;
+  padding-left: 2.5em;
+  position: relative;
+}
+.code-fragment span:before {
+  position: absolute;
+  left: 0;
+  counter-increment: line;
+  content: counter(line, decimal-leading-zero);
+  font-weight: 400;
+  color: var(--soft);
+  opacity: 0.64;
+}
+.code-fragment em {
+  color: var(--purple);
+  font-style: normal;
+}
+.code-fragment b {
+  color: var(--accent);
+  font-weight: 500;
+  padding-left: 1.1em;
+}
+.code-symbol {
+  position: absolute;
+  right: 7%;
+  top: 29%;
+  font: 600 8.2cqw/1 var(--mono);
+  letter-spacing: -0.12em;
+  color: var(--accent);
+  transform: rotate(6deg);
+}
+@media (max-width: 740px) {
+  .code-fragment {
+    top: 4%;
+    left: -1%;
+    font-size: clamp(8px, 2.4cqw, 11px);
+    line-height: 1.55;
+  }
+  .code-symbol {
+    right: 3%;
+    top: 15%;
+  }
+}
