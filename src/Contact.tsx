@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowUpRight, Check, Copy, Mail } from 'lucide-react'
-import { type Portfolio } from './model'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ArrowUpRight, Check, Copy, Send, LoaderCircle } from 'lucide-react'
+import type { Portfolio } from './model'
 
 function CopyEmail({ email }: { email: string }) {
   const [copied, setCopied] = useState(false)
@@ -35,36 +35,96 @@ function CopyEmail({ email }: { email: string }) {
   )
 }
 
-function MessageForm({ email }: { email: string }) {
+function MessageForm({ preview }: { preview: boolean }) {
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [sent, setSent] = useState(false)
   const [length, setLength] = useState(0)
-  function draft(event: FormEvent<HTMLFormElement>) {
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
+  async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const value = (key: string) => String(data.get(key) || '').trim()
-    const name = value('name'),
-      sender = value('email'),
-      message = value('message')
-    if (!name || !message || !sender) {
+    if (preview || busy || pending.current) return
+    const form = event.currentTarget,
+      data = new FormData(form)
+    const field = (key: string) => String(data.get(key) || '').trim()
+    const note = {
+      name: field('name'),
+      email: field('email'),
+      message: field('message'),
+      website: field('website'),
+    }
+    if (!note.name || !note.message || !note.email) {
       setError('Please fill in your name, email and message.')
       return
     }
-    const subject = encodeURIComponent('Portfolio inquiry from ' + name)
-    const body = encodeURIComponent(message + '\r\n\r\n' + name + '\r\n' + sender)
-    window.location.href = 'mailto:' + email + '?subject=' + subject + '&body=' + body
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(note.email)) {
+      setError('Please check your email address.')
+      return
+    }
+    setError('')
+    const controller = new AbortController()
+    pending.current = controller
+    const timeout = window.setTimeout(() => controller.abort(), 30000)
+    setBusy(true)
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(note),
+        signal: controller.signal,
+      })
+      const response = await res.json()
+      if (!res.ok || response?.ok !== true) {
+        setError(
+          typeof response?.error === 'string'
+            ? response.error
+            : 'Couldn’t save your message. Please use the email link.',
+        )
+        return
+      }
+      form.reset()
+      setLength(0)
+      setSent(true)
+    } catch {
+      setError('Delivery could not be confirmed. Try again or use the email link.')
+    } finally {
+      clearTimeout(timeout)
+      pending.current = null
+      setBusy(false)
+    }
   }
   return (
     <form
       className="contact-form"
       method="post"
       aria-label="Send a message"
-      onSubmit={draft}
-      onInput={() => setError('')}
+      onSubmit={send}
+      onInput={() => {
+        setError('')
+        setSent(false)
+      }}
     >
+      <input
+        className="contact-trap"
+        name="website"
+        type="text"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        aria-label="Leave empty"
+      />
       <div className="contact-fields">
         <label>
           Name
-          <input name="name" placeholder="Your name" maxLength={80} autoComplete="name" required />
+          <input
+            name="name"
+            placeholder="Your name"
+            maxLength={80}
+            autoComplete="name"
+            required
+            readOnly={busy}
+          />
         </label>
         <label>
           Email
@@ -75,6 +135,7 @@ function MessageForm({ email }: { email: string }) {
             maxLength={160}
             autoComplete="email"
             required
+            readOnly={busy}
           />
         </label>
       </div>
@@ -88,23 +149,55 @@ function MessageForm({ email }: { email: string }) {
           maxLength={2000}
           required
           rows={3}
-
+          readOnly={busy}
           onChange={(e) => setLength(e.currentTarget.value.length)}
         />
       </label>
-
       <div className="contact-send">
-        <button type="submit">
-          Open email app <Mail size={16} />
+        <button type="submit" disabled={busy || preview || sent}>
+          {sent ? (
+            <>
+              <Check size={17} />
+              Sent
+            </>
+          ) : busy ? (
+            <>
+              <LoaderCircle size={17} />
+              Sending…
+            </>
+          ) : (
+            <>
+              Send message
+              <Send size={16} />
+            </>
+          )}
         </button>
-        <span role="status" aria-live="polite" data-state={error ? 'error' : 'idle'}>
-          {error || 'Review and send the draft in your email app.'}
+        <span
+          role="status"
+          aria-live="polite"
+          data-state={error ? 'error' : sent ? 'sent' : 'idle'}
+        >
+          {error ||
+            (preview
+              ? 'Sending is disabled in preview.'
+              : sent
+                ? 'Thanks! Your message is in my inbox.'
+                : '')}
         </span>
       </div>
     </form>
   )
 }
-export function Contact({ content: c, index }: { content: Portfolio; index: number }) {
+
+export function Contact({
+  content: c,
+  index,
+  preview,
+}: {
+  content: Portfolio
+  index: number
+  preview: boolean
+}) {
   return (
     <section
       className="contact-layout"
@@ -142,7 +235,7 @@ export function Contact({ content: c, index }: { content: Portfolio; index: numb
           </div>
         )}
       </div>
-      {c.email && <MessageForm key={c.email} email={c.email} />}
+      {c.email && <MessageForm key={c.email} preview={preview} />}
     </section>
   )
 }

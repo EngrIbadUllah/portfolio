@@ -395,7 +395,7 @@ export function Site({ content: c, preview = false }: { content: Portfolio; prev
       </main>
       <footer id="contact">
         <div className="wrap">
-          {canContact && <Contact content={c} index={sections.length + 2} />}
+          {canContact && <Contact content={c} index={sections.length + 2} preview={preview} />}
           <div className="foot">
             <span>
               © {new Date().getFullYear()} {c.footerName}

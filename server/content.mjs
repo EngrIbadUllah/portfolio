@@ -1,0 +1,232 @@
+import scenes from '../src/scenes.json' with { type: 'json' }
+import defaults from '../src/defaults.json' with { type: 'json' }
+
+export const initial = { revision: 0, content: defaults }
+
+// Shared by Vite and the local server. Escape markup before inserting edited text into HTML.
+export function embed(html, snapshot) {
+  const data = JSON.stringify(snapshot).replaceAll('<', '\\u003c')
+  const tag = '<script type="application/json" id="site-data">' + data + '</script>'
+  const placeholder = /<script type="application\/json" id="site-data">[\s\S]*?<\/script>/
+  if (snapshot.content?.siteTitle) {
+    const escape = (s) =>
+      s
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+    html = html
+      .replace(
+        /<title>.*?<\/title>/s,
+        () => '<title>' + escape(snapshot.content.siteTitle) + '</title>',
+      )
+      .replace(
+        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
+        () =>
+          '<meta name="description" content="' + escape(snapshot.content.siteDescription) + '" />',
+      )
+  }
+  return placeholder.test(html)
+    ? html.replace(placeholder, () => tag)
+    : html.replace('</head>', () => tag + '\n</head>')
+}
+
+function check(ok, message) {
+  if (!ok) throw new Error(message)
+}
+function text(value, max, label, allowBlank = false) {
+  check(
+    typeof value === 'string' &&
+      (allowBlank || value.trim()) &&
+      value.length <= max &&
+      !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value),
+    'Check ' + label + ' (' + (allowBlank ? '0' : '1') + '–' + max + ' characters).',
+  )
+  return value.trim()
+}
+function bool(v) {
+  check(typeof v === 'boolean', 'Check visibility settings.')
+  return v
+}
+function number(v, min, max) {
+  check(Number.isFinite(v) && v >= min && v <= max, 'Check portrait position.')
+  return v
+}
+function url(v, label) {
+  const value = text(v, 500, label, true)
+  if (!value) return ''
+  let parsed
+  try {
+    parsed = new URL(value)
+  } catch {}
+  check(
+    parsed?.protocol === 'https:' &&
+      !parsed.username &&
+      !parsed.password &&
+      /^https:\/\//i.test(value) &&
+      !/\s/.test(value),
+    'Use a complete HTTPS address for ' + label + '.',
+  )
+  return value
+}
+function tags(values, max, len, label, required = false) {
+  check(
+    Array.isArray(values) && values.length <= max && (!required || values.length > 0),
+    'Check ' + label + ' (up to ' + max + ').',
+  )
+  return [...new Set(values.map((v) => text(v, len, label)))]
+}
+export const namedMedia = (content) =>
+  new Set(
+    [
+      content.cv,
+      content.portrait,
+      ...content.projects.flatMap((p) => [p.image, p.mobileImage]),
+    ].filter(Boolean),
+  )
+export function cleanContent(input, media = []) {
+  const files = new Map(media.map((m) => [m.id, m]))
+  function asset(id, kind) {
+    if (id === '') return ''
+    const file = files.get(id)
+    check(
+      file && (kind === 'CV' ? file.type === 'application/pdf' : file.type.startsWith('image/')),
+      'Choose an existing ' + kind + ' in the media library.',
+    )
+    return id
+  }
+  function rows(key, max, convert) {
+    const values = input[key],
+      ids = new Set()
+    check(
+      Array.isArray(values) && values.length <= max,
+      'Check ' + key + ' (up to ' + max + ' entries).',
+    )
+    return values.map((v, i) => {
+      check(
+        v && typeof v.id === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(v.id) && !ids.has(v.id),
+        'Check the IDs in ' + key + '.',
+      )
+      ids.add(v.id)
+      return { id: v.id, visible: bool(v.visible), ...convert(v, key + ' #' + (i + 1)) }
+    })
+  }
+  const email = text(input?.email, 120, 'contact email', true)
+  check(
+    !email || /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email),
+    'Enter a valid contact email.',
+  )
+  const github = url(input.github, 'GitHub'),
+    linkedin = url(input.linkedin, 'LinkedIn')
+  check(
+    !input.contactVisible || email || github || linkedin,
+    'Add an email or social profile, or hide Contact.',
+  )
+  const sections = rows('sections', 4, (s) => {
+    check(
+      defaults.sections.some((d) => d.id === s.id),
+      'Unknown section.',
+    )
+    return {
+      label: text(s.label, 18, 'navigation label'),
+      title: text(s.title, 56, 'section title'),
+    }
+  })
+  check(sections.length === 4, 'Keep all four section settings.')
+  const projects = rows('projects', 60, (p, key) => {
+    check(!p.mobileImage || p.image, 'Choose a desktop cover before adding a mobile screenshot.')
+    return {
+      title: text(p.title, 80, key + ' title'),
+      category: text(p.category, 60, key + ' category'),
+      summary: text(p.summary, 260, key + ' summary'),
+      detail: text(p.detail, 3000, key + ' details'),
+      stack: tags(p.stack, 16, 42, key + ' technologies'),
+      url: url(p.url, key + ' project link'),
+      source: url(p.source, key + ' source link'),
+      link: text(p.link, 32, key + ' button label', !p.url) || 'Visit website',
+      image: asset(p.image, 'project photo'),
+      alt: text(p.alt, 140, key + ' photo description', !p.image),
+      mobileImage: asset(p.mobileImage ?? '', 'mobile screenshot'),
+      mobileAlt: p.mobileImage ? text(p.mobileAlt, 140, key + ' mobile image description') : '',
+    }
+  })
+  const experience = rows('experience', 30, (v, key) => ({
+    company: text(v.company, 100, key + ' organization'),
+    role: text(v.role, 100, key + ' role'),
+    date: text(v.date, 65, key + ' dates'),
+    body: text(v.body, 1600, key + ' description'),
+  }))
+  const skills = rows('skills', 30, (v, key) => {
+    check(
+      ['code', 'book', 'layers', 'tools', 'globe', 'people'].includes(v.icon),
+      'Select an icon for ' + key + '.',
+    )
+    return {
+      title: text(v.title, 80, key + ' title'),
+      body: text(v.body, 650, key + ' description'),
+      icon: v.icon,
+    }
+  })
+  const education = rows('education', 12, (v, key) => ({
+    degree: text(v.degree, 100, key + ' qualification'),
+    school: text(v.school, 120, key + ' school'),
+    period: text(v.period, 65, key + ' dates', true),
+  }))
+  check(scenes.includes(input.scene ?? defaults.scene), 'Choose a background for your portrait.')
+  return {
+    name: text(input.name, 46, 'display name'),
+    homeLabel: text(input.homeLabel, 16, 'home label'),
+    scene: input.scene ?? defaults.scene,
+    intro: text(input.intro, 320, 'introduction'),
+    roles: tags(input.roles, 8, 42, 'roles', true),
+    location: text(input.location, 64, 'location', true),
+    portrait: asset(input.portrait, 'portrait'),
+    portraitAlt: text(input.portraitAlt, 140, 'portrait description'),
+    portraitVisible: bool(input.portraitVisible),
+    portraitX: number(input.portraitX, 0, 100),
+    portraitY: number(input.portraitY, 0, 100),
+    portraitZoom: number(input.portraitZoom, 100, 200),
+    cv: asset(input.cv, 'CV'),
+    cvLabel: text(input.cvLabel, 24, 'CV button'),
+    cvVisible: bool(input.cvVisible),
+    workLabel: text(input.workLabel, 24, 'work button'),
+    contactLabel: text(input.contactLabel, 20, 'contact button'),
+    contactTitle: text(input.contactTitle, 72, 'contact heading'),
+    contactVisible: bool(input.contactVisible),
+    footerName: text(input.footerName, 75, 'footer name'),
+    github,
+    linkedin,
+    email,
+    siteTitle: text(input.siteTitle, 120, 'browser title'),
+    siteDescription: text(input.siteDescription, 280, 'page description'),
+    technologies: tags(input.technologies, 20, 32, 'technology strip'),
+    techVisible: bool(input.techVisible),
+    bio: text(input.bio, 1500, 'biography'),
+    learning: text(input.learning, 1200, 'interests', true),
+    sections,
+    projects,
+    experience,
+    skills,
+    education,
+  }
+}
+export function publicSnapshot({ revision, content: c }) {
+  const show = (key) => c.sections.some((s) => s.id === key && s.visible)
+  const list = (key, chapter = key) => (show(chapter) ? c[key].filter((v) => v.visible) : [])
+  return {
+    revision,
+    content: {
+      ...c,
+      sections: c.sections.filter((s) => s.visible),
+      projects: list('projects'),
+      experience: list('experience'),
+      skills: list('skills'),
+      education: list('education', 'about'),
+      ...(!show('about') && { bio: '', learning: '' }),
+      ...(!c.contactVisible && { email: '', github: '', linkedin: '' }),
+      ...(!c.portraitVisible && { portrait: '', portraitAlt: '' }),
+      ...(!c.cvVisible && { cv: '' }),
+      ...(!c.techVisible && { technologies: [] }),
+    },
+  }
+}

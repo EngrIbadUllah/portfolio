@@ -33,5 +33,37 @@
         }
       ]
     }
+  ],
+  "functions": {
+    "api/service.mjs": {
+      "includeFiles": "server/**",
+      "maxDuration": 45
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/api/service?route=/"
+    },
+    {
+      "source": "/index.html",
+      "destination": "/api/service?route=/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/api/service?route=/admin"
+    },
+    {
+      "source": "/ibad.png",
+      "destination": "/api/service?route=/ibad.png"
+    },
+    {
+      "source": "/Ibad_Ullah_CV.pdf",
+      "destination": "/api/service?route=/Ibad_Ullah_CV.pdf"
+    },
+    {
+      "source": "/api/:endpoint*",
+      "destination": "/api/service?route=/api/:endpoint*"
+    }
   ]
 }
