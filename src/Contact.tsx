@@ -1,3 +1,4 @@
+import { notifyOwner } from './notifyOwner'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowUpRight, Check, Copy, Send, LoaderCircle } from 'lucide-react'
 import type { Portfolio } from './model'
@@ -83,6 +84,7 @@ function MessageForm({ preview }: { preview: boolean }) {
         )
         return
       }
+      if (response.receipt) void notifyOwner(response.receipt, note)
       form.reset()
       setLength(0)
       setSent(true)

@@ -2,57 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { check, update, read } from './database.mjs'
 import { contact } from './validate-contact.mjs'
 
-const recipient = 'ibadullahse@gmail.com'
-const site = 'https://www.ibadullah.tech'
 const minute = 60000
-export async function sendNotification(entry) {
-  try {
-    const response = await fetch('https://formsubmit.co/ajax/' + recipient, {
-      method: 'POST',
-      redirect: 'error',
-      signal: AbortSignal.timeout(9500),
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        Origin: site,
-        Referer: site + '/',
-      },
-      body: JSON.stringify({
-        name: entry.name,
-        email: entry.email,
-        message: entry.message,
-        received: entry.createdAt,
-        inbox: site + '/admin',
-        _subject: 'Portfolio inquiry from ' + entry.name,
-        _template: 'table',
-        _url: site + '/',
-        _captcha: 'false',
-      }),
-    })
-    if (!response.ok) {
-      console.warn('Notification HTTP', response.status)
-      return 'failed'
-    }
-    const result = await response.json()
-    if (/activat|confirm your email|check your email/i.test(result?.message || '')) {
-      console.warn('Notification activation required')
-      return 'unconfigured'
-    }
-    if (![true, 'true'].includes(result?.success))
-      console.warn(
-        'Notification declined',
-        /web server/i.test(result?.message || '')
-          ? 'origin'
-          : /captcha/i.test(result?.message || '')
-            ? 'captcha'
-            : 'other',
-      )
-    return [true, 'true'].includes(result?.success) ? 'sent' : 'failed'
-  } catch (err) {
-    console.warn('Notification request failed', err.name, err.cause?.code || '')
-    return 'failed'
-  }
-}
 function find(doc, id) {
   const entry = doc.entries.find((e) => e.id === id)
   check(entry, 404, 'Message not found.')
@@ -61,17 +11,35 @@ function find(doc, id) {
 const available = (e) =>
   e.notification === 'pending' && Date.now() - e.lastAttempt > minute ? 'failed' : e.notification
 export async function messages() {
-  return (await read('inbox')).entries.map((e) => ({ ...e, notification: available(e) }))
+  return (await read('inbox')).entries.map((e) => ({
+    id: e.id,
+    name: e.name,
+    email: e.email,
+    message: e.message,
+    createdAt: e.createdAt,
+    read: e.read,
+    notification: available(e),
+  }))
 }
-async function deliver(entry, notify) {
-  const result = await notify(entry)
+// FormSubmit's browser API returns its result to the submitting browser.
+// Accept a one-use receipt for this single attempt. It grants no read access.
+export async function reportDelivery(body) {
+  check(
+    typeof body?.receipt === 'string' &&
+      body.receipt.length === 36 &&
+      ['sent', 'failed', 'unconfigured'].includes(body.notification),
+    400,
+    'Invalid delivery receipt.',
+  )
   await update('inbox', (doc) => {
-    const current = doc.entries.find((e) => e.id === entry.id)
-    if (current && current.lastAttempt === entry.lastAttempt) current.notification = result
+    const e = doc.entries.find((row) => row.receipt === body.receipt)
+    check(e && available(e) === 'pending', 409, 'This email attempt has expired.')
+    delete e.receipt
+    e.notification = body.notification
   })
-  return result
+  return { ok: true }
 }
-export async function receive(body, notify = sendNotification) {
+export async function receive(body) {
   const note = contact(body)
   const { state } = await read('portfolio')
   check(
@@ -82,6 +50,7 @@ export async function receive(body, notify = sendNotification) {
   const now = Date.now()
   const entry = {
     id: randomUUID(),
+    receipt: randomUUID(),
     ...note,
     createdAt: new Date(now).toISOString(),
     read: false,
@@ -105,15 +74,9 @@ export async function receive(body, notify = sendNotification) {
     doc.entries.unshift(entry)
     doc.recent.push(now)
   })
-  // A notification failure must never ask the visitor to submit the stored message again.
-  try {
-    await deliver(entry, notify)
-  } catch {
-    /* A pending message can be retried in Studio. */
-  }
-  return { ok: true }
+  return { ok: true, receipt: entry.receipt }
 }
-export async function manageMessage(action, body, notify = sendNotification) {
+export async function manageMessage(action, body) {
   const entry = await update('inbox', (doc) => {
     const note = find(doc, body?.id)
     if (action === 'delete') doc.entries = doc.entries.filter((e) => e.id !== note.id)
@@ -128,17 +91,9 @@ export async function manageMessage(action, body, notify = sendNotification) {
       )
       note.notification = 'pending'
       note.lastAttempt = Date.now()
+      note.receipt = randomUUID()
       return note
     }
   })
-  if (!entry) return { ok: true }
-  const notification = await deliver(entry, notify)
-  check(
-    notification === 'sent',
-    502,
-    notification === 'unconfigured'
-      ? 'Activate the FormSubmit link in your email and retry.'
-      : 'Email service unavailable. This message is safe in Studio.',
-  )
-  return { ok: true, notification }
+  return entry ? { ok: true, receipt: entry.receipt } : { ok: true }
 }

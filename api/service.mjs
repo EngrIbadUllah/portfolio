@@ -2,7 +2,7 @@ import { session, authorized, login, logout } from '../server/auth.mjs'
 import { check, HttpError, read, update } from '../server/database.mjs'
 import { cleanContent, publicSnapshot } from '../server/content.mjs'
 import { InboxError } from '../server/validate-contact.mjs'
-import { receive, messages, manageMessage } from '../server/inbox.mjs'
+import { receive, messages, manageMessage, reportDelivery } from '../server/inbox.mjs'
 import { upload, download, removeMedia } from '../server/media.mjs'
 import { page } from '../server/page.mjs'
 
@@ -68,6 +68,7 @@ async function route(req) {
     403,
     'Use the portfolio website to submit this form.',
   )
+  if (path === '/api/contact/status') return json(await reportDelivery(await bodyOf(req, 1024)))
   if (path === '/api/contact') return json(await receive(await bodyOf(req, 16384)), 201)
   if (path === '/api/logout') return json({ ok: true }, 200, await logout(id))
   if (path === '/api/login') {

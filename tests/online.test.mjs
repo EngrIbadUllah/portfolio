@@ -6,7 +6,7 @@ import api from '../api/service.mjs'
 import { initial } from '../server/content.mjs'
 import { records, files, versionTag } from '../server/database.mjs'
 import { createOwner } from '../server/auth.mjs'
-import { receive, messages, manageMessage } from '../server/inbox.mjs'
+import { receive, messages, manageMessage, reportDelivery } from '../server/inbox.mjs'
 
 const site = 'https://www.ibadullah.tech'
 const password = randomBytes(24).toString('hex')
@@ -96,17 +96,19 @@ test('Two simultaneous saves result in a single revision. Hidden data stays priv
   assert.equal((await call('/api/contact', { body: contact })).status, 404)
 })
 test('Message is durable before email and survives provider failure, retry and double submission', async () => {
-  await receive(contact, async (note) => {
-    assert.equal(docs.inbox.entries[0].id, note.id)
-    return 'failed'
-  })
+  const { receipt } = await receive(contact)
+  assert.equal(docs.inbox.entries[0].notification, 'pending')
+  await reportDelivery({ receipt, notification: 'failed' })
+  await assert.rejects(reportDelivery({ receipt, notification: 'sent' }), { status: 409 })
   const [first] = await messages()
   assert.equal(first.notification, 'failed')
   await assert.rejects(
     receive(contact, () => assert.fail()),
     { status: 429 },
   )
-  await manageMessage('notify', first, async () => 'sent')
+  const retry = await manageMessage('notify', first)
+  assert.notEqual(retry.receipt, receipt)
+  await reportDelivery({ receipt: retry.receipt, notification: 'sent' })
   await assert.rejects(
     manageMessage('notify', first, () => assert.fail()),
     { status: 409 },
@@ -116,7 +118,7 @@ test('Message is durable before email and survives provider failure, retry and d
   await manageMessage('delete', first)
   assert.equal((await messages()).length, 0)
 })
-test('Contact validation, fixed destination, no public message data', async (t) => {
+test('Contact validation, scoped delivery reporting, no public message data', async (t) => {
   for (const data of [
     { website: 'spam' },
     { name: '' },
@@ -125,17 +127,16 @@ test('Contact validation, fixed destination, no public message data', async (t) 
   ]) {
     assert.equal((await call('/api/contact', { body: { ...contact, ...data } })).status, 400)
   }
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
-    assert.equal(url, 'https://formsubmit.co/ajax/ibadullahse@gmail.com')
-    const payload = JSON.parse(init.body)
-    assert.equal(payload.email, contact.email)
-    assert.equal(payload.message, contact.message)
-    assert.equal(payload._cc, undefined)
-    return Response.json({ success: 'true', message: 'Form submitted' })
-  })
+
   const r = await call('/api/contact', { body: { ...contact, _cc: 'evil@example.org' } })
   assert.equal(r.status, 201)
+  const { receipt } = await r.json()
+  assert.equal(
+    (await call('/api/contact/status', { body: { receipt, notification: 'sent' } })).status,
+    200,
+  )
   assert.equal(docs.inbox.entries[0].notification, 'sent')
+  assert(!JSON.stringify(await messages()).includes(receipt))
   assert(!(await (await call('/api/portfolio')).text()).includes(contact.email))
 })
 test('A multi-part upload stays private until saved. Referenced media cannot be removed.', async () => {

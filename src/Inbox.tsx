@@ -1,3 +1,4 @@
+import { notifyOwner } from './notifyOwner'
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronDown, Mail, MailOpen, MailWarning, RefreshCw, Reply, Trash2 } from 'lucide-react'
 import { request } from './model'
@@ -14,9 +15,9 @@ type Note = {
 }
 const delivery = {
   pending: 'Email notification pending',
-  sent: 'Email accepted by mail service',
+  sent: 'Email request accepted (reported by browser)',
   failed: 'Email notification failed',
-  unconfigured: 'Email notifications need configuration',
+  unconfigured: 'Check Gmail for the FormSubmit activation link',
 }
 function errorText(e: unknown) {
   return e instanceof Error ? e.message : 'Could not update the inbox.'
@@ -74,12 +75,13 @@ export function Inbox() {
     setNotifying(id)
     setError('')
     try {
-      const result = await request<{ ok: true; notification: 'sent' }>('messages/notify', { id })
-      if (!result.ok || result.notification !== 'sent')
-        throw new Error('Email notification could not be confirmed. Please refresh the inbox.')
-      setNotes((old) =>
-        old.map((note) => (note.id === id ? { ...note, notification: result.notification } : note)),
-      )
+      const note = notes.find((n) => n.id === id)
+      if (!note) return
+      const { receipt } = await request<{ ok: true; receipt: string }>('messages/notify', { id })
+      if (!receipt) throw new Error('Refresh the inbox before retrying.')
+      const notification = await notifyOwner(receipt, note)
+      setNotes((old) => old.map((n) => (n.id === id ? { ...n, notification } : n)))
+      if (notification === 'failed') setError('Email unavailable. Your message is safe in Studio.')
     } catch (e) {
       setError(errorText(e))
     } finally {
