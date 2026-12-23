@@ -29,11 +29,27 @@ export async function sendNotification(entry) {
         _captcha: 'false',
       }),
     })
-    if (!response.ok) return 'failed'
+    if (!response.ok) {
+      console.warn('Notification HTTP', response.status)
+      return 'failed'
+    }
     const result = await response.json()
-    if (/activat|confirm your email/i.test(result?.message || '')) return 'unconfigured'
+    if (/activat|confirm your email|check your email/i.test(result?.message || '')) {
+      console.warn('Notification activation required')
+      return 'unconfigured'
+    }
+    if (![true, 'true'].includes(result?.success))
+      console.warn(
+        'Notification declined',
+        /web server/i.test(result?.message || '')
+          ? 'origin'
+          : /captcha/i.test(result?.message || '')
+            ? 'captcha'
+            : 'other',
+      )
     return [true, 'true'].includes(result?.success) ? 'sent' : 'failed'
-  } catch {
+  } catch (err) {
+    console.warn('Notification request failed', err.name, err.cause?.code || '')
     return 'failed'
   }
 }

@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { BlobPreconditionFailedError } from '@vercel/blob'
 import api from '../api/service.mjs'
 import { initial } from '../server/content.mjs'
-import { records, files } from '../server/database.mjs'
+import { records, files, versionTag } from '../server/database.mjs'
 import { createOwner } from '../server/auth.mjs'
 import { receive, messages, manageMessage } from '../server/inbox.mjs'
 
@@ -170,4 +170,8 @@ test('A multi-part upload stays private until saved. Referenced media cannot be 
   assert.equal((await call(url)).status, 200)
   assert.equal((await call('/api/media/delete', { cookie, body: { id: file.id } })).status, 409)
   assert.equal((await call('/Ibad_Ullah_CV.pdf')).status, 200)
+})
+test('Preserve the version on compressed document reads', () => {
+  assert.equal(versionTag('W/"v17"'), '"v17"')
+  assert.equal(versionTag('"v18"'), '"v18"')
 })

@@ -20,6 +20,11 @@ export const files = {
   write: (name, data, contentType) => put(name, data, { ...createOptions, contentType }),
   remove: (name) => del(name),
 }
+// Compressed origin responses carry W/"..." while the Blob write API expects
+// the underlying quoted version. Keep the exact version from the same read.
+export function versionTag(tag) {
+  return tag.startsWith('W/"') ? tag.slice(2) : tag
+}
 export const records = {
   async read(collection) {
     const result = await files.read('records/' + collection + '.json')
@@ -28,7 +33,7 @@ export const records = {
       503,
       'Storage is not ready. Please try again.',
     )
-    return { etag: result.blob.etag, value: await new Response(result.stream).json() }
+    return { etag: versionTag(result.blob.etag), value: await new Response(result.stream).json() }
   },
   async replace(collection, value, etag) {
     if (!etag) throw new Error('Missing version')
