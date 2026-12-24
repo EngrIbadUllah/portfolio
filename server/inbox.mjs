@@ -83,6 +83,9 @@ export async function manageMessage(action, body) {
     else if (action === 'read') {
       check(typeof body.read === 'boolean', 400, 'Choose a read status.')
       note.read = body.read
+    } else if (action === 'received') {
+      note.notification = 'received'
+      delete note.receipt
     } else {
       check(
         ['failed', 'unconfigured'].includes(available(note)),

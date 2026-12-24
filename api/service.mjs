@@ -81,7 +81,7 @@ async function route(req) {
   if (path === '/api/password') return json({ ok: true }, 200, await login(body, id, true))
   if (path === '/api/save') return json(await save(body))
   if (path === '/api/media/delete') return json(await removeMedia(body?.id))
-  if (/^\/api\/messages\/(read|delete|notify)$/.test(path))
+  if (/^\/api\/messages\/(read|delete|notify|received)$/.test(path))
     return json(await manageMessage(path.split('/').at(-1), body))
   throw new HttpError(404, 'Page not found.')
 }

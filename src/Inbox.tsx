@@ -11,12 +11,13 @@ type Note = {
   message: string
   createdAt: string
   read: boolean
-  notification: 'pending' | 'sent' | 'failed' | 'unconfigured'
+  notification: 'pending' | 'sent' | 'failed' | 'unconfigured' | 'received'
 }
 const delivery = {
   pending: 'Email notification pending',
   sent: 'Email request accepted (reported by browser)',
-  failed: 'Email notification failed',
+  received: 'Email receipt confirmed by owner',
+  failed: 'Delivery unconfirmed. Check Gmail before retrying.',
   unconfigured: 'Check Gmail for the FormSubmit activation link',
 }
 function errorText(e: unknown) {
@@ -70,6 +71,18 @@ export function Inbox() {
   }
 
   const [notifying, setNotifying] = useState('')
+  async function confirmReceived(id: string) {
+    setBusy(true)
+    setError('')
+    try {
+      await request('messages/received', { id })
+      setNotes((old) => old.map((n) => (n.id === id ? { ...n, notification: 'received' } : n)))
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   async function retryEmail(id: string) {
     setBusy(true)
     setNotifying(id)
@@ -81,7 +94,8 @@ export function Inbox() {
       if (!receipt) throw new Error('Refresh the inbox before retrying.')
       const notification = await notifyOwner(receipt, note)
       setNotes((old) => old.map((n) => (n.id === id ? { ...n, notification } : n)))
-      if (notification === 'failed') setError('Email unavailable. Your message is safe in Studio.')
+      if (notification === 'failed')
+        setError('The email service did not confirm delivery. Your message is safe in Studio.')
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -194,6 +208,11 @@ export function Inbox() {
                 <span role="status">
                   {notifying === note.id ? 'Retrying email…' : delivery[note.notification]}
                 </span>
+                {note.notification !== 'received' && note.notification !== 'pending' && (
+                  <button type="button" disabled={busy} onClick={() => confirmReceived(note.id)}>
+                    Mark email received
+                  </button>
+                )}
                 {retry && (
                   <button type="button" disabled={busy} onClick={() => retryEmail(note.id)}>
                     Retry email

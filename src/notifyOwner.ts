@@ -11,7 +11,7 @@ export async function notifyOwner(
       credentials: 'omit',
       referrerPolicy: 'origin',
       keepalive: true,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(35000),
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         name: note.name,

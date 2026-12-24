@@ -176,3 +176,14 @@ test('Preserve the version on compressed document reads', () => {
   assert.equal(versionTag('W/"v17"'), '"v17"')
   assert.equal(versionTag('"v18"'), '"v18"')
 })
+test('Only the owner can confirm a delivered email. Late replies cannot overwrite that decision.', async () => {
+  const { receipt } = await receive(contact)
+  const { id } = docs.inbox.entries[0]
+  const confirm = (cookie) => call('/api/messages/received', { cookie, body: { id } })
+  assert.equal((await confirm('')).status, 401)
+  await assert.rejects(reportDelivery({ receipt, notification: 'received' }), { status: 400 })
+  assert.equal((await confirm(await signIn())).status, 200)
+  await assert.rejects(reportDelivery({ receipt, notification: 'failed' }), { status: 409 })
+  assert.equal((await messages())[0].notification, 'received')
+  await assert.rejects(manageMessage('notify', { id }), { status: 409 })
+})
