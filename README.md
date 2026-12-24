@@ -17,3 +17,11 @@ The production project uses a private Vercel Blob store. Three JSON documents st
 The automated tests use isolated data and simulated delivery reports. They cover sign-in, password changes, revision conflicts, hidden content, uploads, inbox persistence and delivery retries.
 
 See [third-party notices](public/THIRD-PARTY.txt).
+
+## Project case studies
+
+In **Studio → Projects**, open a project. The **Project** tab controls the card, overview, technology list, screenshots, image descriptions and links. Use the **Case study** tab to add a headline, challenge, solution, results and optional screenshot caption. Select **Preview case study** to check the draft before publishing.
+
+**Show case study** controls the extended story. With this off, you can save a partial draft and visitors will still see the project overview. Publish by filling in the four required fields, enabling the switch and saving changes. Hiding the entire project also hides its case study. Version history includes these changes.
+
+Visitors can share a study using **Copy link**, for example [Raahiq](https://www.ibadullah.tech/#projects/raahiq). These links use stable project IDs, so reordering or renaming a project keeps the link working.

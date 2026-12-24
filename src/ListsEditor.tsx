@@ -1,10 +1,12 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowDown,
   ArrowUp,
   BookOpen,
   Braces,
   BriefcaseBusiness,
+  CheckCircle2,
   ChevronDown,
   Eye,
   EyeOff,
@@ -19,7 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { mediaUrl, type Job, type Portfolio, type Project, type Skill } from './model'
-import { ProjectArt, screenshots } from './Projects'
+import { ProjectArt, ProjectDialog, screenshots } from './Projects'
 import './lists.css'
 
 type ChoosePhoto = (onSelect: (id: string) => void) => void
@@ -38,14 +40,16 @@ type FieldProps = {
   rows?: number
   url?: boolean
   hint?: string
+  optional?: boolean
+  draft?: boolean
 }
-function Field({ label, value, max, change, rows, url, hint }: FieldProps) {
-  const attrs = { value, maxLength: max, required: !url, placeholder: hint }
+function Field({ label, value, max, change, rows, url, hint, optional = url, draft }: FieldProps) {
+  const attrs = { value, maxLength: max, required: !optional && !draft, placeholder: hint }
   return (
     <label className="le-field">
       <span>
         {label}
-        {url && <span aria-hidden="true"> (optional)</span>}
+        {optional && <span aria-hidden="true"> (optional)</span>}
       </span>
       {rows ? (
         <textarea {...attrs} rows={rows} onChange={(e) => change(e.target.value)} />
@@ -207,12 +211,184 @@ function Cover({ project }: { project: Project }) {
     <ProjectArt project={project} />
   )
 }
-function ProjectFields({
-  item,
-  patch,
-  choosePhoto,
-}: Fields<Project> & { choosePhoto: ChoosePhoto }) {
-  const defaults = !item.image && screenshots(item)
+
+const emptyStudy = {
+  enabled: false,
+  headline: '',
+  challenge: '',
+  solution: '',
+  result: '',
+  caption: '',
+}
+const studyFields = [
+  { key: 'headline', label: 'Headline', max: 100, hint: 'What did the project make possible?' },
+  {
+    key: 'challenge',
+    label: 'Challenge',
+    max: 850,
+    rows: 3,
+    hint: 'Who faced the problem, and what made it difficult?',
+  },
+  {
+    key: 'solution',
+    label: 'Solution',
+    max: 1400,
+    rows: 4,
+    hint: 'Explain one technical decision and why it mattered.',
+  },
+  {
+    key: 'result',
+    label: 'Results',
+    max: 850,
+    rows: 3,
+    hint: 'Describe what someone can now do. Use numbers only when verified.',
+  },
+] as const
+
+function studyProgress(study: Project['study']) {
+  return studyFields.filter(({ key }) => study?.[key]?.trim()).length
+}
+
+function StudyFields({ item, patch }: Fields<Project>) {
+  const study = { ...emptyStudy, ...item.study }
+  const count = studyProgress(study)
+  const complete = count === studyFields.length
+  const change = (update: Partial<typeof study>) => patch({ study: { ...study, ...update } })
+  return (
+    <>
+      <div className="le-study-state">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={study.enabled}
+          onClick={() => change({ enabled: !study.enabled })}
+        >
+          <span aria-hidden="true" />
+          Show case study
+        </button>
+        <span className="le-progress" data-ready={complete} role="status">
+          {complete && <CheckCircle2 size={15} aria-hidden="true" />}
+          {count} of {studyFields.length} complete
+        </span>
+        <small className={study.enabled && !complete ? 'le-danger' : ''}>
+          {!study.enabled
+            ? 'Hidden from visitors. You can save a draft and preview it here.'
+            : !complete
+              ? 'Complete all four fields or switch off the case study to save a draft.'
+              : item.visible
+                ? 'Visitors will see this story when they open the saved project.'
+                : 'Show the project in your portfolio to publish this story.'}
+        </small>
+      </div>
+      {studyFields.map((field) => (
+        <Field
+          key={field.key}
+          label={field.label}
+          value={study[field.key]}
+          max={field.max}
+          rows={'rows' in field ? field.rows : undefined}
+          hint={field.hint}
+          draft={!study.enabled}
+          change={(text) => change({ [field.key]: text })}
+        />
+      ))}
+      <Field
+        label="Screenshot caption"
+        value={study.caption}
+        max={220}
+        rows={2}
+        hint="Explain what the screenshot demonstrates and flag any sample data."
+        optional
+        change={(caption) => change({ caption })}
+      />
+    </>
+  )
+}
+
+type ProjectEditorProps = Fields<Project> & { choosePhoto: ChoosePhoto }
+function ProjectFields(props: ProjectEditorProps) {
+  const { item } = props
+  const [tab, setTab] = useState(0)
+  const [preview, setPreview] = useState(false)
+  const id = useId()
+  const labels = ['Project', 'Case study']
+  return (
+    <>
+      <div className="le-project-tools">
+        <div role="tablist" aria-label="Project editor">
+          {labels.map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              role="tab"
+              aria-selected={tab === index}
+              tabIndex={tab === index ? 0 : -1}
+              id={id + '-tab-' + index}
+              aria-controls={id + '-fields-' + index}
+              onClick={() => setTab(index)}
+              onKeyDown={(e) => {
+                if (e.altKey || e.ctrlKey || e.metaKey) return
+                const next =
+                  e.key === 'Home'
+                    ? 0
+                    : e.key === 'End'
+                      ? 1
+                      : e.key === 'ArrowLeft' || e.key === 'ArrowRight'
+                        ? 1 - index
+                        : null
+                if (next === null) return
+                e.preventDefault()
+                setTab(next)
+                document.getElementById(id + '-tab-' + next)?.focus()
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="le-outline"
+          onClick={() => setPreview(true)}
+          aria-haspopup="dialog"
+        >
+          <Eye size={15} aria-hidden="true" /> Preview case study
+        </button>
+      </div>
+      {labels.map((label, index) => (
+        <div
+          key={label}
+          role="tabpanel"
+          className="le-project-fields"
+          id={id + '-fields-' + index}
+          aria-labelledby={id + '-tab-' + index}
+          hidden={tab !== index}
+        >
+          {index === 0 ? (
+            <ProjectBasics {...props} />
+          ) : (
+            <StudyFields item={item} patch={props.patch} />
+          )}
+        </div>
+      ))}
+      {preview &&
+        createPortal(
+          <ProjectDialog
+            project={{
+              ...item,
+              title: item.title.trim() || 'Untitled project',
+              study: { ...emptyStudy, ...item.study, enabled: true },
+            }}
+            close={() => setPreview(false)}
+          />,
+          document.body,
+        )}
+    </>
+  )
+}
+
+function ProjectBasics({ item, patch, choosePhoto }: ProjectEditorProps) {
+  const defaults = !item.image && screenshots({ ...item, alt: '', mobileAlt: '' })
   return (
     <>
       <div className="le-pair">
@@ -252,7 +428,11 @@ function ProjectFields({
             <button
               className="le-outline"
               type="button"
-              onClick={() => choosePhoto((image) => patch({ image }))}
+              onClick={() =>
+                choosePhoto((image) =>
+                  patch(defaults ? { image, alt: '', mobileAlt: '' } : { image }),
+                )
+              }
             >
               <ImagePlus size={16} aria-hidden="true" />
               {item.image ? 'Change image' : 'Choose image'}
@@ -269,6 +449,32 @@ function ProjectFields({
           </div>
         </div>
       </div>
+      {defaults && (
+        <details className="le-image-text">
+          <summary>Image descriptions</summary>
+          <small>Leave either field blank to use the original description.</small>
+          <div className="le-pair">
+            <Field
+              label="Image description"
+              value={item.alt}
+              max={140}
+              rows={4}
+              optional
+              hint={defaults.alt}
+              change={(alt) => patch({ alt })}
+            />
+            <Field
+              label="Mobile image description"
+              value={item.mobileAlt}
+              max={140}
+              rows={4}
+              optional
+              hint={defaults.mobileAlt}
+              change={(mobileAlt) => patch({ mobileAlt })}
+            />
+          </div>
+        </details>
+      )}
       {item.image && (
         <Field
           label="Image description"
@@ -324,9 +530,9 @@ function ProjectFields({
         change={(summary) => patch({ summary })}
       />
       <Field
-        label="Project details"
+        label="Overview"
         value={item.detail}
-        rows={5}
+        rows={3}
         max={3000}
         change={(detail) => patch({ detail })}
       />
@@ -714,6 +920,7 @@ export function ListsEditor({ section, content, update, choosePhoto }: ListsProp
         category: '',
         summary: '',
         detail: '',
+        study: { ...emptyStudy },
         stack: [],
         url: '',
         link: 'Visit website',
@@ -725,10 +932,13 @@ export function ListsEditor({ section, content, update, choosePhoto }: ListsProp
       })}
       describe={(item) => ({
         title: item.title,
-        subtitle: item.category,
+        subtitle: [item.category, item.study?.enabled ? 'Case study' : 'Overview only']
+          .filter(Boolean)
+          .join(' · '),
         icon: <Cover project={item} />,
         incomplete:
           missing(item.title, item.category, item.summary, item.detail) ||
+          (!!item.study?.enabled && studyProgress(item.study) < studyFields.length) ||
           (!!item.image && missing(item.alt)) ||
           (!!item.mobileImage && missing(item.mobileAlt)) ||
           (!!item.url && missing(item.link)) ||

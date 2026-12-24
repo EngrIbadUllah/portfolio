@@ -10,7 +10,7 @@
       "title": "Raahiq",
       "category": "Transport platform",
       "summary": "A school transport app for tracking buses, recording who boarded and keeping parents up to date.",
-      "detail": "Drivers can start a trip, check the students assigned to each stop and record boarding as they go. A parent’s view connects their child’s attendance to the current trip, so they can follow the bus without contacting the driver.",
+      "detail": "Raahiq connects the driver’s trip roster to the map a parent sees.",
       "stack": ["React", "TypeScript", "Leaflet", "Supabase"],
       "url": "https://raahiq.vercel.app/landing",
       "link": "Visit website",
@@ -19,14 +19,22 @@
       "alt": "",
       "source": "",
       "mobileImage": "",
-      "mobileAlt": ""
+      "mobileAlt": "",
+      "study": {
+        "enabled": true,
+        "headline": "Did my child get on the bus?",
+        "challenge": "A moving dot tells parents where the bus is. It can’t tell them whether their child boarded at the last stop.",
+        "solution": "I tied attendance to the active trip. Drivers can mark a child manually or scan a QR code. The scanner checks the trip roster and flags a second scan for the same child.",
+        "result": "Parents can see the boarding time alongside the bus location and look back at earlier pickups and drop-offs.",
+        "caption": "Raahiq’s public site introduces live tracking and the school transport service."
+      }
     },
     {
       "id": "campus",
       "title": "Campusora",
       "category": "Education platform",
       "summary": "A school dashboard that puts attendance, fee balances and the day’s classes in one place.",
-      "detail": "I built Campusora for staff who manage multiple institutes. The dashboard gives them a quick read on attendance and pending fees before they move into student records, class schedules or reports.",
+      "detail": "Campusora gives school staff a starting point for the day’s attendance, fees and timetable.",
       "stack": ["React", "TypeScript", "Tailwind CSS", "Supabase"],
       "url": "https://campusora.app/",
       "link": "Visit website",
@@ -35,14 +43,22 @@
       "alt": "",
       "source": "",
       "mobileImage": "",
-      "mobileAlt": ""
+      "mobileAlt": "",
+      "study": {
+        "enabled": true,
+        "headline": "What needs attention this morning?",
+        "challenge": "Staff need a quick count of students, attendance records, pending fees and courses. Pulling every row into the browser would make the dashboard heavier as the school grows.",
+        "solution": "I requested counts from Supabase in parallel. For the timetable, I sorted today’s classes by start time and fetched the first five. A separate query brings back the three latest announcements.",
+        "result": "Staff can scan four totals, check the day’s first classes and open the full schedule when they need it. The same dashboard stacks into a single column on a phone.",
+        "caption": "Dashboard with sample data. The fees card shows how many records are pending."
+      }
     },
     {
       "id": "wallet",
       "title": "Agent Wallet",
       "category": "Fintech prototype",
       "summary": "A testnet wallet that turns plain English into a payment request and explains when it needs approval.",
-      "detail": "The language model interprets the request. A separate Python rules engine checks the recipient, spending limits and daily budget. The interface shows which checks passed, which ones need approval and why a request was refused.",
+      "detail": "Agent Wallet turns a plain-English instruction into a payment proposal on a test network.",
       "stack": ["Python", "Flask", "Web3.py", "Claude"],
       "url": "https://github.com/EngrIbadUllah/agent-wallet",
       "link": "View on GitHub",
@@ -51,14 +67,22 @@
       "alt": "",
       "source": "",
       "mobileImage": "",
-      "mobileAlt": ""
+      "mobileAlt": "",
+      "study": {
+        "enabled": true,
+        "headline": "Who gets to approve a payment?",
+        "challenge": "A request can be easy to understand and still exceed a budget. The person reviewing it needs to know which rule stopped it.",
+        "solution": "I kept interpretation and approval separate. The model extracts the request. Python checks the recipient, amount, balance and daily limit, then returns a decision and the checks behind it.",
+        "result": "In the policy tests, a request for 0.001 ETH to a trusted contact passes automatically. Changing only the recipient to a new address triggers review. An invalid address is blocked.",
+        "caption": "Local preview with sample data. The request shown is waiting for review. No payment was sent."
+      }
     },
     {
       "id": "clinic",
       "title": "Dr. Alaf Khan Clinic",
       "category": "Healthcare website",
       "summary": "A clinic website where patients can explore treatments, find a location and book an appointment.",
-      "detail": "I designed the mobile experience around the steps patients take before a visit. They can check Dr. Alaf Khan’s specialties, choose a clinic location, then call, send a WhatsApp message or request an appointment.",
+      "detail": "The clinic site helps patients request a visit and check what the staff confirmed.",
       "stack": ["React", "TypeScript", "Tailwind CSS", "Supabase"],
       "url": "https://dralafkhanclinic.com/",
       "link": "Visit website",
@@ -67,14 +91,22 @@
       "alt": "",
       "source": "",
       "mobileImage": "",
-      "mobileAlt": ""
+      "mobileAlt": "",
+      "study": {
+        "enabled": true,
+        "headline": "A requested time is only the first step",
+        "challenge": "A patient can choose a preferred time before the clinic confirms availability. Changing the date can also make a previously selected time invalid.",
+        "solution": "I split the request into service, date, time and patient details. The form clears the time when the date changes. Staff review requests on a separate appointment board.",
+        "result": "Patients can look up a request by phone number, see whether it’s pending or confirmed and follow up through WhatsApp with the visit details already filled in.",
+        "caption": "The clinic homepage puts appointments, phone and WhatsApp within reach on mobile."
+      }
     },
     {
       "id": "cafe",
       "title": "Dream Cafe",
       "category": "Restaurant ordering",
       "summary": "An online menu for a restaurant in Shakargarh, with table reservations and a cart for takeaway orders.",
-      "detail": "I worked on the ordering flow from menu to checkout. Diners can browse dishes and build a cart, or reserve a table directly from the restaurant’s homepage.",
+      "detail": "Dream Cafe serves people ordering food for delivery, takeaway or a table at the restaurant.",
       "stack": ["React", "TypeScript", "Tailwind CSS", "Supabase"],
       "url": "https://github.com/EngrIbadUllah/Dream-Cafe-Restaurant",
       "link": "View on GitHub",
@@ -83,7 +115,15 @@
       "alt": "",
       "source": "",
       "mobileImage": "",
-      "mobileAlt": ""
+      "mobileAlt": "",
+      "study": {
+        "enabled": true,
+        "headline": "One basket, three ways to order",
+        "challenge": "A diner can fill a basket for delivery and then decide to collect the food. The order should survive that change, but the delivery fee and address requirement should disappear.",
+        "solution": "I kept cart items separate from the checkout method. The cart combines repeated selections by dish, calculates the total from quantities and saves the basket in the browser.",
+        "result": "Switching to takeaway removes the delivery charge and address field while keeping every dish. Returning in the same browser also restores the basket.",
+        "caption": "The restaurant homepage gives ordering and table reservations separate starting points."
+      }
     }
   ],
   "name": "Ibad Ullah",

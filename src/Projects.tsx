@@ -17,6 +17,8 @@ import {
   ZoomIn,
   ZoomOut,
   Expand,
+  Check,
+  Link2,
 } from 'lucide-react'
 import { mediaUrl, type Project } from './model'
 import catalog from './shots/catalog.json'
@@ -75,8 +77,13 @@ export function screenshots(p: Project) {
       mobileAlt: p.mobileAlt,
     }
   const key = p.id as keyof typeof catalog
-  if (Object.hasOwn(catalog, key) && p.title.toLowerCase().includes(catalog[key]))
-    return { key, ...shots[key] }
+  if (Object.hasOwn(catalog, key))
+    return {
+      key,
+      ...shots[key],
+      alt: p.alt || shots[key].alt,
+      mobileAlt: p.mobileAlt || shots[key].mobileAlt,
+    }
   return null
 }
 
@@ -151,15 +158,88 @@ function Stack({ project }: { project: Project }) {
   ) : null
 }
 
-function ProjectDialog({ project, close }: { project: Project; close: () => void }) {
+const studyLink = (id: string) => '#projects/' + encodeURIComponent(id)
+type Reader = { index: number; total: number; step: (delta: number) => void; share: boolean }
+
+function ShareStudy({ id }: { id: string }) {
+  const [state, set] = useState<'idle' | 'copied' | 'manual'>('idle')
+  const url = location.origin + location.pathname + studyLink(id)
+  useEffect(() => {
+    if (state !== 'copied') return
+    const timer = setTimeout(() => set('idle'), 2500)
+    return () => clearTimeout(timer)
+  }, [state])
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url)
+      set('copied')
+    } catch {
+      set('manual')
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="study-share"
+        title="Copy project link"
+        aria-label="Copy project link"
+        onClick={copy}
+      >
+        {state === 'copied' ? <Check size={16} /> : <Link2 size={17} />}
+        <span>{state === 'copied' ? 'Copied' : 'Copy link'}</span>
+      </button>
+      <span role="status" className="sr">
+        {state === 'copied' ? 'Project link copied' : ''}
+      </span>
+      {state === 'manual' && (
+        <input
+          className="study-link"
+          aria-label="Project link"
+          readOnly
+          autoFocus
+          onFocus={(e) => e.target.select()}
+          onBlur={() => set('idle')}
+          value={url}
+        />
+      )}
+    </>
+  )
+}
+
+export function ProjectDialog({
+  project,
+  close,
+  reader,
+}: {
+  project: Project
+  close: () => void
+  reader?: Reader
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   const pair = screenshots(project)
-  const [mobile, setMobile] = useState(() =>
-    Boolean(pair?.mobile && matchMedia('(max-width:600px)').matches),
-  )
+  const [mobile, setMobile] = useState(() => matchMedia('(max-width:600px)').matches)
   const [zoom, setZoom] = useState(false)
-  const src = mobile ? pair?.mobile : pair?.desktop
   const [error, setError] = useState('')
+  const phone = Boolean(mobile && pair?.mobile)
+  const src = phone ? pair?.mobile : pair?.desktop
+  const hasArt = !!src && error !== src
+  const study = project.study?.enabled ? project.study : null
+  const caption = study
+    ? study.caption
+    : pair?.key === 'campus'
+      ? 'Dashboard shown with sample data.'
+      : pair?.key === 'wallet'
+        ? 'Local preview with sample data. No payment was sent.'
+        : ''
+  const chapters = study
+    ? [
+        ['Challenge', study.challenge],
+        ['Solution', study.solution],
+        ['Result', study.result],
+      ]
+    : []
+
   useEffect(() => {
     const el = ref.current!
     el.showModal()
@@ -171,12 +251,82 @@ function ProjectDialog({ project, close }: { project: Project; close: () => void
     }
   }, [])
   useLayoutEffect(() => {
-    if (ref.current) ref.current.scrollTop = 0
-  }, [zoom, mobile])
-  function device(value: boolean) {
-    setZoom(false)
+    const el = ref.current!
+    el.scrollTop = 0
+    if (zoom)
+      el.querySelector<HTMLButtonElement>('.project-view button')?.focus({ preventScroll: true })
+  }, [zoom, project.id])
+  function view(value: boolean) {
     setMobile(value)
+    setZoom(false)
   }
+  function arrow(e: KeyboardEvent<HTMLDialogElement>) {
+    if (
+      !reader ||
+      zoom ||
+      reader.total < 2 ||
+      e.altKey ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.target instanceof HTMLInputElement
+    )
+      return
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault()
+      reader.step(e.key === 'ArrowRight' ? 1 : -1)
+    }
+  }
+  const viewer = hasArt && (
+    <div className="project-view" key={src} data-mobile={phone}>
+      <button
+        type="button"
+        aria-label={zoom ? 'Zoom out' : 'Enlarge screenshot'}
+        aria-describedby="screenshot-description"
+        onClick={() => setZoom(!zoom)}
+      >
+        <img
+          id="screenshot-description"
+          src={src}
+          alt={phone ? pair?.mobileAlt : pair?.alt}
+          onError={() => {
+            setError(src)
+            setZoom(false)
+          }}
+        />
+      </button>
+    </div>
+  )
+  const tools = pair && (
+    <div className="study-tools">
+      {pair.mobile && (
+        <div className="device-tabs" role="group" aria-label="Screenshot size">
+          <button
+            type="button"
+            aria-label="Desktop"
+            aria-pressed={!phone}
+            onClick={() => view(false)}
+          >
+            <Monitor size={16} />
+            <span>Desktop</span>
+          </button>
+          <button type="button" aria-label="Mobile" aria-pressed={phone} onClick={() => view(true)}>
+            <Smartphone size={16} />
+            <span>Mobile</span>
+          </button>
+        </div>
+      )}
+      {hasArt && (
+        <button
+          type="button"
+          aria-label={zoom ? 'Fit screenshot' : 'Zoom in'}
+          title={zoom ? 'Fit screenshot' : 'Zoom in'}
+          onClick={() => setZoom(!zoom)}
+        >
+          {zoom ? <ZoomOut size={18} /> : <ZoomIn size={18} />}
+        </button>
+      )}
+    </div>
+  )
   return (
     <dialog
       className="work-dialog"
@@ -184,6 +334,7 @@ function ProjectDialog({ project, close }: { project: Project; close: () => void
       aria-labelledby="work-dialog-title"
       data-zoom={zoom}
       onClose={close}
+      onKeyDown={arrow}
       onCancel={(e) => {
         if (zoom) {
           e.preventDefault()
@@ -196,82 +347,87 @@ function ProjectDialog({ project, close }: { project: Project; close: () => void
     >
       <article>
         <header>
-          <h3 id="work-dialog-title">{project.title}</h3>
-          {pair?.mobile && (
-            <div className="device-tabs" role="group" aria-label="Screenshot size">
-              <button
-                type="button"
-                aria-label="Desktop"
-                aria-pressed={!mobile}
-                onClick={() => device(false)}
-              >
-                <Monitor size={16} />
-                <span>Desktop</span>
-              </button>
-              <button
-                type="button"
-                aria-label="Mobile"
-                aria-pressed={mobile}
-                onClick={() => device(true)}
-              >
-                <Smartphone size={16} />
-                <span>Mobile</span>
-              </button>
-            </div>
+          <h3 id="work-dialog-title" aria-live="polite">
+            {project.title}
+          </h3>
+          {zoom ? (
+            tools
+          ) : (
+            <>
+              {reader?.share && <ShareStudy key={project.id} id={project.id} />}
+              {reader && reader.total > 1 && (
+                <div className="study-nav">
+                  <button
+                    type="button"
+                    aria-label="Previous case study"
+                    onClick={() => reader.step(-1)}
+                  >
+                    <ArrowLeft size={17} />
+                  </button>
+                  <span>
+                    {count(reader.index + 1)} / {count(reader.total)}
+                  </span>
+                  <button type="button" aria-label="Next case study" onClick={() => reader.step(1)}>
+                    <ArrowRight size={17} />
+                  </button>
+                </div>
+              )}
+            </>
           )}
-          {src && src !== error && (
-            <button
-              type="button"
-              aria-label={zoom ? 'Fit screenshot' : 'Zoom in'}
-              onClick={() => setZoom(!zoom)}
-            >
-              {zoom ? <ZoomOut size={20} /> : <ZoomIn size={20} />}
-            </button>
-          )}
-          <button type="button" aria-label="Close project" onClick={() => ref.current?.close()}>
+          <button
+            type="button"
+            autoFocus
+            aria-label="Close project"
+            onClick={() => ref.current?.close()}
+          >
             <X size={21} />
           </button>
         </header>
-        {src && src !== error && (
-          <div
-            className="project-view"
-            key={String(mobile) + (zoom ? 'expanded' : 'fit')}
-            data-mobile={mobile}
-          >
-            <button
-              type="button"
-              onClick={() => setZoom(!zoom)}
-              aria-label={zoom ? 'Zoom out' : 'Enlarge screenshot'}
-              aria-describedby="screenshot-description"
-            >
-              <img
-                id="screenshot-description"
-                src={src}
-                alt={mobile ? pair?.mobileAlt : pair?.alt}
-                onError={() => {
-                  setError(src)
-                  setZoom(false)
-                }}
-              />
-            </button>
-          </div>
-        )}
-        {!zoom && (
-          <div className="work-copy">
-            <div>
-              <p className="chapter-label">{project.category}</p>
+        {zoom ? (
+          viewer
+        ) : (
+          <div className="study-layout" data-media={!!pair} key={project.id}>
+            <div className="study-intro">
+              <div className="study-kicker">
+                <span>{study ? 'Case study' : 'Project'}</span>
+                {project.category}
+              </div>
+              {study?.headline && <h4>{study.headline}</h4>}
               <p>{project.detail || project.summary}</p>
-              {pair?.key === 'campus' && <small>Dashboard shown with sample data.</small>}
-              {pair?.key === 'wallet' && (
-                <small>Local preview with sample data. No payment was sent.</small>
-              )}
             </div>
-            <div>
-              <Stack project={project} />
-              <div className="project-actions">
-                <ProjectLink project={project} includeSource />
+            <div className="study-evidence">
+              {pair && (
+                <figure className="study-figure">
+                  <div className="study-canvas">
+                    {viewer || <p role="status">Screenshot unavailable</p>}
+                    {tools}
+                  </div>
+                  {hasArt && caption && <figcaption>{caption}</figcaption>}
+                </figure>
+              )}
+              <div className="study-meta">
+                <Stack project={project} />
+                <div className="project-actions">
+                  <ProjectLink project={project} includeSource />
+                </div>
               </div>
             </div>
+            {study && (
+              <div className="study-story">
+                {chapters.map(
+                  ([title, body], i) =>
+                    body && (
+                      <div key={title} className="study-section">
+                        <h5>
+                          <span aria-hidden="true">{count(i + 1)}</span>
+                          {title}
+                        </h5>
+                        <p>{body}</p>
+                      </div>
+                    ),
+                )}
+              </div>
+            )}
           </div>
         )}
       </article>
@@ -351,7 +507,37 @@ export function Projects({ projects, heading }: Props) {
     observer.observe(rail)
     return () => observer.disconnect()
   }, [active, total])
-  const open = () => setDialog(true)
+  const share = location.pathname.replace(/\/$/, '') !== '/admin'
+  const ids = projects.map((p) => p.id).join(',')
+  useEffect(() => {
+    if (!share) return
+    const sync = () => {
+      const target = ids.split(',').find((id) => studyLink(id) === location.hash)
+      if (target) {
+        choose(target)
+        document.getElementById('projects')?.scrollIntoView({ behavior: 'instant' })
+      }
+      setDialog(!!target)
+    }
+    sync()
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [ids, share])
+  function open() {
+    if (share) window.history.pushState({ fromGallery: true }, '', studyLink(project.id))
+    setDialog(true)
+  }
+  function close() {
+    setDialog(false)
+    if (!share || location.hash !== studyLink(project.id)) return
+    if (history.state?.fromGallery) history.back()
+    else history.replaceState(null, '', '#projects')
+  }
+  function step(delta: number) {
+    const next = (active + delta + total) % total
+    move(next)
+    if (share) history.replaceState(history.state, '', studyLink(projects[next].id))
+  }
   return (
     <>
       {heading(
@@ -449,7 +635,11 @@ export function Projects({ projects, heading }: Props) {
         {active + 1} of {total}. {project.title}
       </span>
       {dialog && (
-        <ProjectDialog key={project.id} project={project} close={() => setDialog(false)} />
+        <ProjectDialog
+          project={project}
+          close={close}
+          reader={{ share, index: active, total, step }}
+        />
       )}
     </>
   )

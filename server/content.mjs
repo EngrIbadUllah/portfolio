@@ -76,6 +76,20 @@ function tags(values, max, len, label, required = false) {
   )
   return [...new Set(values.map((v) => text(v, len, label)))]
 }
+// Older revisions can still be restored without a case study.
+function caseStudy(study, key) {
+  if (study === undefined)
+    return { enabled: false, headline: '', challenge: '', solution: '', result: '', caption: '' }
+  const enabled = bool(study?.enabled)
+  return {
+    enabled,
+    headline: text(study.headline ?? '', 100, key + ' case study headline', !enabled),
+    challenge: text(study.challenge ?? '', 850, key + ' challenge', !enabled),
+    solution: text(study.solution ?? '', 1400, key + ' solution', !enabled),
+    result: text(study.result ?? '', 850, key + ' result', !enabled),
+    caption: text(study.caption ?? '', 220, key + ' screenshot caption', true),
+  }
+}
 export const namedMedia = (content) =>
   new Set(
     [
@@ -140,6 +154,7 @@ export function cleanContent(input, media = []) {
       category: text(p.category, 60, key + ' category'),
       summary: text(p.summary, 260, key + ' summary'),
       detail: text(p.detail, 3000, key + ' details'),
+      study: caseStudy(p.study, key),
       stack: tags(p.stack, 16, 42, key + ' technologies'),
       url: url(p.url, key + ' project link'),
       source: url(p.source, key + ' source link'),
@@ -147,7 +162,7 @@ export function cleanContent(input, media = []) {
       image: asset(p.image, 'project photo'),
       alt: text(p.alt, 140, key + ' photo description', !p.image),
       mobileImage: asset(p.mobileImage ?? '', 'mobile screenshot'),
-      mobileAlt: p.mobileImage ? text(p.mobileAlt, 140, key + ' mobile image description') : '',
+      mobileAlt: text(p.mobileAlt ?? '', 140, key + ' mobile image description', !p.mobileImage),
     }
   })
   const experience = rows('experience', 30, (v, key) => ({
@@ -218,7 +233,7 @@ export function publicSnapshot({ revision, content: c }) {
     content: {
       ...c,
       sections: c.sections.filter((s) => s.visible),
-      projects: list('projects'),
+      projects: list('projects').map(({ study, ...p }) => (study?.enabled ? { ...p, study } : p)),
       experience: list('experience'),
       skills: list('skills'),
       education: list('education', 'about'),

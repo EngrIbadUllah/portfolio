@@ -187,3 +187,65 @@ test('Only the owner can confirm a delivered email. Late replies cannot overwrit
   assert.equal((await messages())[0].notification, 'received')
   await assert.rejects(manageMessage('notify', { id }), { status: 409 })
 })
+
+test('Case study drafts stay in Studio and can be published, shared and restored', async () => {
+  const cookie = await signIn()
+  const content = structuredClone(initial.content)
+  const project = content.projects[0]
+  project.study = {
+    ...project.study,
+    enabled: false,
+    headline: 'Unpublished headline',
+    caption: 'Private caption',
+  }
+  project.mobileAlt = 'Custom phone screenshot description'
+  const save = async (revision, content) =>
+    call('/api/save', { cookie, body: { content, revision } })
+  const draft = await save(0, content)
+  assert.equal(draft.status, 200)
+  assert.equal((await draft.json()).content.projects[0].study.caption, 'Private caption')
+  for (const path of ['/api/portfolio', '/']) {
+    const response = await (await call(path)).text()
+    assert(!response.includes('Unpublished headline'))
+    assert(!response.includes('Private caption'))
+  }
+  assert(!(await (await call('/api/portfolio')).json()).content.projects[0].study)
+  project.study.enabled = true
+  project.study.headline = 'Checking <a> tag and </script> in editorial copy'
+  assert.equal((await save(1, content)).status, 200)
+  const published = (await (await call('/api/portfolio')).json()).content.projects[0]
+  assert.deepEqual(published.study, project.study)
+  assert.equal(published.mobileAlt, project.mobileAlt)
+  assert(!(await (await call('/')).text()).includes(project.study.headline))
+  const history = await (await call('/api/history', { cookie })).json()
+  assert.equal(history[0].content.projects[0].study.enabled, false)
+  assert.equal((await save(2, history[0].content)).status, 200)
+  assert(!(await (await call('/api/portfolio')).json()).content.projects[0].study)
+})
+
+test('Legacy projects and partial drafts save. Published studies require all fields within limits.', async () => {
+  const cookie = await signIn()
+  const save = async (revision, content) =>
+    call('/api/save', { cookie, body: { revision, content } })
+  const content = structuredClone(initial.content)
+  const p = content.projects[1],
+    study = p.study
+  delete p.study
+  const legacy = await save(0, content)
+  assert.equal(legacy.status, 200)
+  assert.equal((await legacy.json()).content.projects[1].study.enabled, false)
+  for (const key of ['headline', 'challenge', 'solution', 'result']) {
+    p.study = { ...study, [key]: '  ' }
+    assert.equal((await save(1, content)).status, 400)
+  }
+  p.study = { ...study, solution: 'x'.repeat(1401) }
+  assert.equal((await save(1, content)).status, 400)
+  p.study = { enabled: false, challenge: 'In progress' }
+  assert.equal((await save(1, content)).status, 200)
+  p.visible = false
+  p.study = study
+  assert.equal((await save(2, content)).status, 200)
+  const snapshot = await (await call('/api/portfolio')).json()
+  assert(!snapshot.content.projects.some((item) => item.id === p.id))
+  assert.equal((await call('/api/save', { body: { revision: 3, content } })).status, 401)
+})
