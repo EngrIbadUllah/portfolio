@@ -86,7 +86,7 @@ function validate(bytes, extension) {
       !/^%PDF-\d\.\d/.test(bytes.toString('latin1', 0, 8)) ||
       !/%%EOF\s*$/.test(bytes.subarray(-1024).toString('latin1'))
     )
-      invalid(415, 'Please choose a complete PDF for your CV.')
+      invalid(415, 'Please choose a complete PDF file.')
     return
   }
   let size

@@ -10,6 +10,7 @@ import './projects.css'
 import './about.css'
 import './career.css'
 import './contact.css'
+import './recognition.css'
 
 const Admin = lazy(() => import('./Admin'))
 

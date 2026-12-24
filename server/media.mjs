@@ -84,7 +84,7 @@ export async function download(path, sessionId) {
   const { state, media } = await read('portfolio')
   const { content } = publicSnapshot(state)
   let id = path.slice('/api/media/'.length)
-  let type, stream
+  let type, stream, filename
   if (path === '/ibad.png' || path === '/Ibad_Ullah_CV.pdf') {
     const photo = path === '/ibad.png'
     check(photo ? content.portraitVisible : content.cvVisible, 404, 'File not found.')
@@ -100,7 +100,9 @@ export async function download(path, sessionId) {
       404,
       'File not found.',
     )
-    type = media.find((m) => m.id === id)?.type
+    const file = media.find((m) => m.id === id)
+    type = file?.type
+    filename = file?.name
     check(type, 404, 'File not found.')
     stream = (await files.read('media/' + id))?.stream
     check(stream, 404, 'File not found.')
@@ -109,7 +111,15 @@ export async function download(path, sessionId) {
     headers: {
       'Content-Type': type,
       'Content-Disposition':
-        type === 'application/pdf' ? 'attachment; filename="Ibad_Ullah_CV.pdf"' : 'inline',
+        type !== 'application/pdf'
+          ? 'inline'
+          : !id || id === content.cv
+            ? 'attachment; filename="Ibad_Ullah_CV.pdf"'
+            : 'attachment; filename="Document.pdf"; filename*=UTF-8\'\'' +
+              encodeURIComponent(filename || 'Document.pdf').replace(
+                /['()*]/g,
+                (v) => '%' + v.charCodeAt(0).toString(16),
+              ),
       'Content-Security-Policy': "default-src 'none'; sandbox",
       'Cross-Origin-Resource-Policy': 'same-origin',
     },

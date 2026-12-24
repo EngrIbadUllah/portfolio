@@ -18,6 +18,7 @@ import {
 import { switchTheme } from './theme'
 import { Portrait } from './Portrait'
 import { Details } from './Details'
+import { RecognitionSection, visibleRecognition } from './Recognition'
 import { Contact } from './Contact'
 import { ToolList } from './Career'
 import { mediaUrl, visibleSections, type Portfolio } from './model'
@@ -148,6 +149,7 @@ export function Site({ content: c, preview = false }: { content: Portfolio; prev
   const [active, setActive] = useState('home')
   const [i, setI] = useState(0)
   const sections = visibleSections(c)
+  const recognition = visibleRecognition(c.recognition)
   const nav = [{ id: 'home', label: c.homeLabel }, ...sections]
   const canContact = c.contactVisible && (c.email || c.linkedin || c.github)
   const download = c.cv ? mediaUrl(c.cv) : cv
@@ -160,6 +162,12 @@ export function Site({ content: c, preview = false }: { content: Portfolio; prev
     : []
   const commands = [
     ...nav.map((a) => ({ label: a.label, href: '#' + a.id })),
+    ...(recognition
+      ? [
+          { label: recognition.title, href: '#recognition' },
+          ...recognition.groups.map((g) => ({ label: g.title, href: '#' + g.id })),
+        ]
+      : []),
     ...(canContact ? [{ label: c.contactLabel, href: '#contact' }] : []),
     ...(c.cvVisible ? [{ label: c.cvLabel, href: download, download: true }] : []),
     ...links.map((l) => ({ ...l, external: l.label !== 'Email' })),
@@ -387,6 +395,7 @@ export function Site({ content: c, preview = false }: { content: Portfolio; prev
           </div>
         </section>
         <Details content={c} cv={download} />
+        {recognition && <RecognitionSection data={recognition} index={sections.length + 2} />}
         {c.techVisible && !!c.technologies.length && !sections.some((s) => s.id === 'skills') && (
           <div className="wrap tech-fallback" aria-label="Technologies">
             <ToolList items={c.technologies} icon="highlight" />
@@ -395,7 +404,13 @@ export function Site({ content: c, preview = false }: { content: Portfolio; prev
       </main>
       <footer id="contact">
         <div className="wrap">
-          {canContact && <Contact content={c} index={sections.length + 2} preview={preview} />}
+          {canContact && (
+            <Contact
+              content={c}
+              index={sections.length + 2 + (recognition ? 1 : 0)}
+              preview={preview}
+            />
+          )}
           <div className="foot">
             <span>
               © {new Date().getFullYear()} {c.footerName}

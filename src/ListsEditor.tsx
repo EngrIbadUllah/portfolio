@@ -951,3 +951,5 @@ export function ListsEditor({ section, content, update, choosePhoto }: ListsProp
     />
   )
 }
+
+export { Collection, Field }

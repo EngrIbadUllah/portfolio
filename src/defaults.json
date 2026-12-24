@@ -150,6 +150,72 @@
   "siteDescription": "Ibad Ullah is a web developer, software engineering student at Air University and technology mentor based in Islamabad, Pakistan.",
   "technologies": ["React", "JavaScript", "Tailwind CSS", "C++", "Supabase", "Git", "Vercel"],
   "techVisible": true,
+  "recognition": {
+    "title": "Recognition",
+    "visible": true,
+    "groups": [
+      {
+        "id": "achievements",
+        "title": "Achievements",
+        "visible": true,
+        "items": [
+          {
+            "id": "business-sites",
+            "visible": true,
+            "title": "Built 5+ websites for businesses and restaurants",
+            "subtitle": "Web development",
+            "date": "",
+            "body": "My restaurant work includes menu browsing, checkout and live order updates for staff.",
+            "url": "",
+            "asset": ""
+          },
+          {
+            "id": "team-lead",
+            "visible": true,
+            "title": "From intern to team lead",
+            "subtitle": "ITSimplera Solutions",
+            "date": "",
+            "body": "I now mentor interns, plan their assignments and review their work.",
+            "url": "",
+            "asset": ""
+          },
+          {
+            "id": "founder",
+            "visible": true,
+            "title": "Founded Ibadullah Technologies",
+            "subtitle": "",
+            "date": "2025",
+            "body": "I help clinics and local businesses in Pakistan manage their presence on Google Maps and social media.",
+            "url": "",
+            "asset": ""
+          }
+        ]
+      },
+      {
+        "id": "certificates",
+        "title": "Certificates",
+        "visible": true,
+        "items": [
+          {
+            "id": "project-record",
+            "visible": true,
+            "title": "Portfolio case studies",
+            "subtitle": "Ibad Ullah · Self-issued",
+            "date": "Dec 2026",
+            "body": "Project completion record for five responsive case studies and their Studio editor.",
+            "url": "https://github.com/EngrIbadUllah/portfolio/commit/e13adbc54c0ec37084feb35b9f9d8e623cab7061",
+            "asset": ""
+          }
+        ]
+      },
+      {
+        "id": "testimonials",
+        "title": "Testimonials",
+        "visible": true,
+        "items": []
+      }
+    ]
+  },
   "education": [
     {
       "id": "air",

@@ -23,7 +23,7 @@ type LibraryProps = {
   draft: Portfolio
   saved: Portfolio
   update: (patch: Partial<Portfolio>) => void
-  picker?: { kind: Kind; select: (id: string) => void }
+  picker?: { kind: Kind | 'certificate'; select: (id: string) => void }
 }
 
 const formats = { photo: ['image/jpeg', 'image/png', 'image/webp'], cv: ['application/pdf'] }
@@ -41,6 +41,9 @@ function locationOf(content: Portfolio, id: string) {
   for (const project of content.projects)
     if (project.image === id || project.mobileImage === id)
       used.push(project.title || 'Untitled project')
+  for (const group of content.recognition?.groups ?? [])
+    for (const item of group.items)
+      if (item.asset === id) used.push(group.title + ' · ' + (item.title || 'Draft'))
   return used.join(', ')
 }
 
@@ -75,7 +78,7 @@ export function Library({ media, setMedia, draft, saved, update, picker }: Libra
   const [deleting, setDeleting] = useState('')
   const [confirmId, setConfirmId] = useState('')
   const busy = !!(progress || deleting)
-  const kind = picker?.kind
+  const kind = picker?.kind === 'certificate' ? undefined : picker?.kind
   const accept = kind ? formats[kind] : [...formats.photo, ...formats.cv]
   const photos = media.filter((m) => kindOf(m) === 'photo').length
   const groups = [
@@ -227,7 +230,7 @@ export function Library({ media, setMedia, draft, saved, update, picker }: Libra
                 ? 'Drop photos here'
                 : kind === 'cv'
                   ? 'Drop your CV here'
-                  : 'Drop photos or a CV here'}
+                  : 'Drop images or PDFs here'}
           </strong>
           <span>
             {kind !== 'cv' ? 'JPEG, PNG or WebP up to 8 MB' : ''}

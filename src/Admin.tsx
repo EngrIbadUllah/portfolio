@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, type FormEvent, type ReactNode } from 'react'
 import {
+  Award,
   ArrowLeft,
   ArrowUpRight,
   Eye,
@@ -35,6 +36,7 @@ import {
   request,
   mediaUrl,
   references,
+  emptyRecognition,
   visibleSections,
   type Snapshot,
   type Portfolio,
@@ -43,6 +45,7 @@ import {
 import { Site } from './Site'
 import { ProjectArt } from './Projects'
 import { ListsEditor } from './ListsEditor'
+import { RecognitionEditor } from './RecognitionEditor'
 import { Library } from './Library'
 import { Assets } from './Assets'
 import { Fields } from './Fields'
@@ -74,6 +77,12 @@ const routes = [
     'Organize your professional roles and responsibilities.',
   ],
   ['skills', 'Skills', Layers, 'Manage your skill groups and technology strip.'],
+  [
+    'recognition',
+    'Recognition',
+    Award,
+    'Manage achievements, certificates and client testimonials.',
+  ],
   ['contact', 'Contact & footer', Mail, 'Choose how visitors can reach you.'],
   [
     'assets',
@@ -97,7 +106,7 @@ const routes = [
   ['security', 'Account', ShieldCheck, 'Manage access to your portfolio.'],
 ] as const
 type Page = (typeof routes)[number][0]
-type Pick = { kind: 'photo' | 'cv'; select: (id: string) => void }
+type Pick = { kind: 'photo' | 'cv' | 'certificate'; select: (id: string) => void }
 type Session = { configured: boolean; snapshot?: Snapshot }
 const friendlyDate = (snap: Snapshot) =>
   snap.savedAt
@@ -387,6 +396,13 @@ function secureDraft(c: Portfolio): Portfolio {
   }
   return {
     ...c,
+    recognition: c.recognition && {
+      ...c.recognition,
+      groups: c.recognition.groups.map((g) => ({
+        ...g,
+        items: g.items.map((item) => ({ ...item, url: url(item.url) })),
+      })),
+    },
     github: url(c.github),
     linkedin: url(c.linkedin),
     projects: c.projects.map((p) => ({ ...p, url: url(p.url), source: url(p.source) })),
@@ -458,9 +474,16 @@ function Editor({ initial, logout }: { initial: Snapshot; logout: () => void }) 
   function safeRestore(d: Portfolio) {
     const has = (id: string) => !id || media.some((f) => f.id === id)
     if ([...references(d)].every(has)) return d
-    setNotice('A file was deleted. Its photo or CV has been reset to the built-in version.')
+    setNotice('Some files were deleted. Check your photos, documents and CV before saving.')
     return {
       ...d,
+      recognition: d.recognition && {
+        ...d.recognition,
+        groups: d.recognition.groups.map((g) => ({
+          ...g,
+          items: g.items.map((item) => (has(item.asset) ? item : { ...item, asset: '' })),
+        })),
+      },
       portrait: has(d.portrait) ? d.portrait : '',
       cv: has(d.cv) ? d.cv : '',
       projects: d.projects.map((p) => {
@@ -482,6 +505,15 @@ function Editor({ initial, logout }: { initial: Snapshot; logout: () => void }) 
   }
   function enter() {
     scroll.current = window.scrollY
+    if (page === 'recognition') {
+      const group = document.querySelector<HTMLElement>(
+        '.re-editor [role="tab"][aria-selected="true"]',
+      )?.dataset.group
+      if (group) history.replaceState(history.state, '', '#' + group)
+      requestAnimationFrame(() =>
+        document.getElementById('recognition')?.scrollIntoView({ behavior: 'instant' }),
+      )
+    }
     setPreview(true)
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
@@ -698,6 +730,14 @@ function Editor({ initial, logout }: { initial: Snapshot; logout: () => void }) 
                 {['home', 'about', 'contact', 'layout', 'skills'].includes(page) && (
                   <Fields page={page} content={draft} update={update} />
                 )}
+                {page === 'recognition' && (
+                  <RecognitionEditor
+                    value={draft.recognition ?? emptyRecognition()}
+                    change={(recognition) => update({ recognition })}
+                    choose={choose}
+                    media={media}
+                  />
+                )}
                 {page === 'assets' && (
                   <Assets content={draft} media={media} update={update} choose={choose} />
                 )}
@@ -747,7 +787,13 @@ function Editor({ initial, logout }: { initial: Snapshot; logout: () => void }) 
         </div>
         {picker && (
           <Modal
-            title={picker.kind === 'photo' ? 'Choose a photo' : 'Choose a CV'}
+            title={
+              picker.kind === 'photo'
+                ? 'Choose a photo'
+                : picker.kind === 'certificate'
+                  ? 'Choose an image or PDF'
+                  : 'Choose a CV'
+            }
             close={() => setPicker(undefined)}
           >
             <Library {...libraryProps} picker={picker} />

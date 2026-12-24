@@ -95,6 +95,7 @@ export const namedMedia = (content) =>
     [
       content.cv,
       content.portrait,
+      ...(content.recognition?.groups.flatMap((g) => g.items.map((item) => item.asset)) ?? []),
       ...content.projects.flatMap((p) => [p.image, p.mobileImage]),
     ].filter(Boolean),
   )
@@ -104,13 +105,17 @@ export function cleanContent(input, media = []) {
     if (id === '') return ''
     const file = files.get(id)
     check(
-      file && (kind === 'CV' ? file.type === 'application/pdf' : file.type.startsWith('image/')),
+      file &&
+        (kind === 'CV'
+          ? file.type === 'application/pdf'
+          : file.type.startsWith('image/') ||
+            (kind === 'attachment' && file.type === 'application/pdf')),
       'Choose an existing ' + kind + ' in the media library.',
     )
     return id
   }
-  function rows(key, max, convert) {
-    const values = input[key],
+  function rows(key, max, convert, source = input) {
+    const values = source[key],
       ids = new Set()
     check(
       Array.isArray(values) && values.length <= max,
@@ -124,6 +129,57 @@ export function cleanContent(input, media = []) {
       ids.add(v.id)
       return { id: v.id, visible: bool(v.visible), ...convert(v, key + ' #' + (i + 1)) }
     })
+  }
+  function recognition(section) {
+    const ids = ['achievements', 'certificates', 'testimonials']
+    const groups = rows(
+      'groups',
+      ids.length,
+      (group) => {
+        check(ids.includes(group.id), 'Unknown recognition group.')
+        const quote = group.id === 'testimonials'
+        const credential = group.id === 'certificates'
+        const items = rows(
+          'items',
+          30,
+          (item, key) => {
+            const label = group.id + ' ' + key
+            return {
+              title: text(
+                item.title,
+                96,
+                label + (quote ? ' client name' : ' title'),
+                !item.visible,
+              ),
+              subtitle: text(
+                item.subtitle,
+                100,
+                label + (credential ? ' issuer' : ' subtitle'),
+                !credential || !item.visible,
+              ),
+              date: text(item.date, 48, label + ' date', true),
+              body: text(
+                item.body,
+                600,
+                label + (quote ? ' quote' : ' details'),
+                !quote || !item.visible,
+              ),
+              url: url(item.url, label + ' link'),
+              asset: asset(item.asset, quote ? 'avatar' : 'attachment'),
+            }
+          },
+          group,
+        )
+        return { title: text(group.title, 32, 'group title'), items }
+      },
+      section,
+    )
+    check(groups.length === ids.length, 'Keep all three recognition groups.')
+    return {
+      title: text(section.title, 48, 'recognition title'),
+      visible: bool(section.visible),
+      groups,
+    }
   }
   const email = text(input?.email, 120, 'contact email', true)
   check(
@@ -188,6 +244,7 @@ export function cleanContent(input, media = []) {
     period: text(v.period, 65, key + ' dates', true),
   }))
   check(scenes.includes(input.scene ?? defaults.scene), 'Choose a background for your portrait.')
+  if (input.recognition !== undefined) check(input.recognition, 'Check recognition settings.')
   return {
     name: text(input.name, 46, 'display name'),
     homeLabel: text(input.homeLabel, 16, 'home label'),
@@ -223,15 +280,27 @@ export function cleanContent(input, media = []) {
     experience,
     skills,
     education,
+    ...(input.recognition !== undefined && { recognition: recognition(input.recognition) }),
   }
 }
 export function publicSnapshot({ revision, content: c }) {
+  const { recognition, ...rest } = c
+  const groups = recognition?.visible
+    ? recognition.groups
+        .filter((g) => g.visible)
+        .map((g) => ({
+          ...g,
+          items: g.items.filter((item) => item.visible),
+        }))
+        .filter((g) => g.items.length > 0)
+    : []
   const show = (key) => c.sections.some((s) => s.id === key && s.visible)
   const list = (key, chapter = key) => (show(chapter) ? c[key].filter((v) => v.visible) : [])
   return {
     revision,
     content: {
-      ...c,
+      ...rest,
+      ...(groups.length > 0 && { recognition: { ...recognition, groups } }),
       sections: c.sections.filter((s) => s.visible),
       projects: list('projects').map(({ study, ...p }) => (study?.enabled ? { ...p, study } : p)),
       experience: list('experience'),

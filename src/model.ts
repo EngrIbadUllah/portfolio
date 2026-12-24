@@ -1,5 +1,31 @@
 import type defaults from './defaults.json'
-export type Portfolio = typeof defaults
+export type RecognitionItem = {
+  id: string
+  visible: boolean
+  title: string
+  subtitle: string
+  date: string
+  body: string
+  url: string
+  asset: string
+}
+export type RecognitionGroup = {
+  id: 'achievements' | 'certificates' | 'testimonials'
+  title: string
+  visible: boolean
+  items: RecognitionItem[]
+}
+export type Recognition = { title: string; visible: boolean; groups: RecognitionGroup[] }
+export const emptyRecognition = (): Recognition => ({
+  title: 'Recognition',
+  visible: true,
+  groups: [
+    { id: 'achievements', title: 'Achievements', visible: true, items: [] },
+    { id: 'certificates', title: 'Certificates', visible: true, items: [] },
+    { id: 'testimonials', title: 'Testimonials', visible: true, items: [] },
+  ],
+})
+export type Portfolio = Omit<typeof defaults, 'recognition'> & { recognition?: Recognition }
 export type Project = Portfolio['projects'][number]
 export type Job = Portfolio['experience'][number]
 export type Skill = Portfolio['skills'][number]
@@ -26,6 +52,7 @@ export const references = (content: Portfolio) =>
     [
       content.portrait,
       content.cv,
+      ...(content.recognition?.groups.flatMap((g) => g.items.map((item) => item.asset)) ?? []),
       ...content.projects.flatMap((p) => [p.image, p.mobileImage]),
     ].filter(Boolean),
   )

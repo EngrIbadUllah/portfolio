@@ -249,3 +249,165 @@ test('Legacy projects and partial drafts save. Published studies require all fie
   assert(!snapshot.content.projects.some((item) => item.id === p.id))
   assert.equal((await call('/api/save', { body: { revision: 3, content } })).status, 401)
 })
+
+function recognitionFixture() {
+  const item = {
+    id: 'first',
+    visible: true,
+    title: 'Test item',
+    subtitle: 'Test issuer',
+    body: 'Test quote',
+    date: '2026',
+    url: 'https://example.org/item',
+    asset: '',
+  }
+  const groups = ['testimonials', 'achievements', 'certificates'].map((id) => ({
+    id,
+    visible: true,
+    title: 'Test ' + id,
+    items: [{ ...item, id, title: 'Item for ' + id }],
+  }))
+  return { title: 'Test recognition', visible: true, groups }
+}
+
+function saveRecognition(cookie, revision, recognition) {
+  return call('/api/save', {
+    cookie,
+    body: { revision, content: { ...initial.content, recognition } },
+  })
+}
+
+async function checkPublicRecognition(expected) {
+  const data = await (await call('/api/portfolio')).json()
+  const html = await (await call('/')).text()
+  const embedded = JSON.parse(
+    html.match(/<script type="application\/json" id="site-data">([\s\S]*?)<\/script>/)[1],
+  )
+  for (const { content } of [data, embedded]) assert.deepEqual(content.recognition, expected)
+}
+
+test('Recognition preserves Studio drafts and ordering, filters public copies, and restores history', async () => {
+  const cookie = await signIn()
+  const section = recognitionFixture()
+  const [quotes, milestones, certificates] = section.groups
+  const draft = { ...quotes.items[0], id: 'draft', title: '', body: '', visible: false }
+  quotes.items.unshift(draft)
+  milestones.items = []
+  certificates.visible = false
+  const first = await saveRecognition(cookie, 0, section)
+  assert.equal(first.status, 200)
+  assert.deepEqual((await first.json()).content.recognition, section)
+  await checkPublicRecognition({
+    ...section,
+    groups: [{ ...quotes, items: quotes.items.slice(1) }],
+  })
+
+  certificates.visible = true
+  section.groups.reverse()
+  Object.assign(draft, { visible: true, title: 'Test author', body: 'Approved quote' })
+  assert.equal((await saveRecognition(cookie, 1, section)).status, 200)
+  await checkPublicRecognition({ ...section, groups: [certificates, quotes] })
+
+  section.visible = false
+  assert.equal((await saveRecognition(cookie, 2, section)).status, 200)
+  await checkPublicRecognition(undefined)
+  const [previous] = await (await call('/api/history', { cookie })).json()
+  assert.equal((await saveRecognition(cookie, 3, previous.content.recognition)).status, 200)
+  await checkPublicRecognition({ ...section, visible: true, groups: [certificates, quotes] })
+
+  // A pre-Recognition revision has no section at all.
+  assert.equal((await saveRecognition(cookie, 4, undefined)).status, 200)
+  await checkPublicRecognition(undefined)
+})
+
+test('Private attachments stay protected until published and cannot be deleted while in use', async () => {
+  const cookie = await signIn()
+  const upload = await call('/api/media', {
+    cookie,
+    headers: { 'content-type': 'application/pdf', 'x-file-name': 'Credential.pdf' },
+    raw: Buffer.from('%PDF-1.7\n%%EOF'),
+  })
+  assert.equal(upload.status, 201)
+  const { id } = await upload.json()
+  const path = '/api/media/' + id
+  const remove = () => call('/api/media/delete', { cookie, body: { id } })
+  const section = recognitionFixture()
+  const [quotes, milestones, certificates] = section.groups
+  quotes.items[0].asset = id
+  assert.equal((await saveRecognition(cookie, 0, section)).status, 400)
+  quotes.items = []
+  milestones.items = []
+  const certificate = certificates.items[0]
+  certificate.asset = id
+  certificate.visible = false
+  assert.equal((await saveRecognition(cookie, 0, section)).status, 200)
+  await checkPublicRecognition(undefined)
+  assert.equal((await call(path)).status, 404)
+  assert.equal((await call(path, { cookie })).status, 200)
+  assert.equal((await remove()).status, 409)
+
+  certificate.visible = true
+  assert.equal((await saveRecognition(cookie, 1, section)).status, 200)
+  const download = await call(path)
+  assert.equal(download.status, 200)
+  assert.equal(download.headers.get('content-type'), 'application/pdf')
+  assert.doesNotMatch(download.headers.get('content-disposition'), /Ibad_Ullah_CV/)
+
+  certificates.visible = false
+  assert.equal((await saveRecognition(cookie, 2, section)).status, 200)
+  assert.equal((await call(path)).status, 404)
+  assert.equal((await remove()).status, 409)
+
+  const photo = await call('/api/media', {
+    cookie,
+    headers: { 'content-type': 'image/png', 'x-file-name': 'Photo.png' },
+    raw: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  })
+  assert.equal(photo.status, 201)
+  const avatar = (await photo.json()).id
+  quotes.items = [{ ...certificate, id: 'quote', asset: avatar }]
+  milestones.items = [{ ...certificate, id: 'milestone' }]
+  certificate.asset = ''
+  assert.equal((await saveRecognition(cookie, 3, section)).status, 200)
+  assert.equal((await call('/api/media/' + avatar)).status, 200)
+  assert.equal((await call(path)).status, 200)
+  milestones.items = []
+  assert.equal((await saveRecognition(cookie, 4, section)).status, 200)
+  assert.equal((await remove()).status, 200)
+})
+
+test('Recognition validates group identity, required fields, links, files and limits before saving', async () => {
+  const cookie = await signIn()
+  const section = recognitionFixture()
+  const [quotes, milestones, certificates] = section.groups
+  const reject = async (groups) => {
+    const response = await saveRecognition(cookie, 0, { ...section, groups })
+    assert.equal(response.status, 400)
+  }
+  await reject([quotes, milestones])
+  await reject([quotes, milestones, quotes])
+  await reject([quotes, milestones, { ...certificates, id: 'unknown' }])
+  await reject([
+    quotes,
+    milestones,
+    { ...certificates, items: [{ ...certificates.items[0], subtitle: ' ' }] },
+  ])
+  const item = quotes.items[0]
+  for (const patch of [
+    { title: ' ' },
+    { body: ' ' },
+    { body: 'x'.repeat(601) },
+    { url: 'javascript:void(0)' },
+    { asset: '0'.repeat(32) + '.png' },
+  ]) {
+    await reject([{ ...quotes, items: [{ ...item, ...patch }] }, milestones, certificates])
+  }
+  await reject([{ ...quotes, items: [item, item] }, milestones, certificates])
+  quotes.items = Array.from({ length: 31 }, (_, i) => ({ ...item, id: 'q' + i }))
+  await reject(section.groups)
+  quotes.items.pop()
+  assert.equal((await saveRecognition(cookie, 0, section)).status, 200)
+})

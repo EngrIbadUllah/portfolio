@@ -1,0 +1,206 @@
+.re-editor {
+  container: recognition-editor / inline-size;
+  --re-pad: clamp(16px, 2.1vw, 28px);
+}
+.studio .re-config.panel,
+.re-group {
+  border: 1px solid var(--border);
+  background: var(--elev);
+  padding: var(--re-pad);
+}
+.studio .re-config.panel {
+  border-radius: 16px 16px 0 0;
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.re-group {
+  border-radius: 0 0 16px 16px;
+  padding-top: 16px;
+}
+.re-setting,
+.re-order,
+.re-setting [role='switch'],
+.re-editor [role='tab'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.re-setting {
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.studio .re-setting label {
+  flex: 1;
+  margin: 0;
+}
+.re-setting [role='switch'] {
+  min-height: 46px;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 520;
+}
+.re-setting [role='switch']:hover {
+  color: var(--ink);
+}
+.re-setting [role='switch'] span {
+  width: 34px;
+  border-radius: 24px;
+  background: var(--line);
+  padding: 3px;
+}
+.re-setting [role='switch'] span::after {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.re-setting [aria-checked='true'] span {
+  background: var(--accent);
+}
+.re-setting [aria-checked='true'] span::after {
+  transform: translateX(14px);
+  background: var(--bg);
+}
+.re-order {
+  gap: 5px;
+  min-height: 46px;
+  margin-left: auto;
+  font: 500 12px var(--mono);
+  color: var(--soft);
+}
+.re-order .iconbtn {
+  width: 35px;
+  height: 35px;
+  border-radius: 8px;
+}
+.re-order .iconbtn svg {
+  width: 16px;
+}
+.re-editor [role='tablist'] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 18px;
+}
+.re-editor [role='tab'] {
+  justify-content: center;
+  border-bottom: 2px solid transparent;
+  border-radius: 8px 8px 0 0;
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 48px;
+  color: var(--soft);
+}
+.re-editor [role='tab']:hover {
+  color: var(--ink);
+  background: var(--border);
+}
+.re-editor [role='tab'][aria-selected='true'] {
+  color: var(--purple);
+  background: #8199ff15;
+  border-color: var(--accent);
+}
+.re-editor [role='tab'] span {
+  font: 500 11px var(--mono);
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--border);
+}
+.re-editor [role='tab'] [data-invalid='true'] {
+  color: #ffb7a4;
+  background: #ffb7a419;
+}
+.re-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.re-upload > div {
+  min-width: 0;
+}
+.re-upload > :is(svg, img) {
+  flex: none;
+  color: var(--purple);
+}
+.re-upload img:not(.re-avatar) {
+  width: 108px;
+  height: 80px;
+  object-fit: contain;
+}
+.re-upload a {
+  display: block;
+  font-size: 13px;
+  color: var(--purple);
+  overflow-wrap: anywhere;
+  margin-top: 6px;
+}
+.re-upload a:hover {
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .re-setting [role='switch'] span::after {
+    transition: transform 180ms ease;
+  }
+  .re-setting [role='switch'] span {
+    transition: background 180ms ease;
+  }
+  .re-editor [role='tabpanel']:not([hidden]) {
+    animation: arrive 230ms ease both;
+  }
+}
+@container recognition-editor (max-width: 610px) {
+  .re-editor [role='tab'] {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .re-editor [role='tab'] span:not([data-invalid='true']) {
+    display: none;
+  }
+  .re-group .re-setting label {
+    flex: 1 0 100%;
+  }
+  .re-setting {
+    gap: 3px 10px;
+  }
+  .re-group .hint {
+    margin-top: 0;
+  }
+}
+@container recognition-editor (max-width: 465px) {
+  .re-editor [role='tablist'] {
+    margin: 10px calc(5px - var(--re-pad)) 0;
+    gap: 0;
+  }
+  .re-editor [role='tab'] {
+    position: relative;
+    flex-direction: column;
+    min-height: 56px;
+    gap: 4px;
+    font-size: clamp(11px, 3.7cqi, 13px);
+    letter-spacing: -0.025em;
+  }
+  .re-editor [role='tab'] [data-invalid='true'] {
+    position: absolute;
+    top: 8px;
+    right: 6px;
+  }
+  .re-order {
+    gap: 1px;
+  }
+}
+@container recognition-editor (max-width: 350px) {
+  .re-setting label {
+    flex: 1 0 100% !important;
+  }
+  .re-setting [role='switch'] {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .re-editor [role='tablist'] {
+    margin-top: 0;
+  }
+}
