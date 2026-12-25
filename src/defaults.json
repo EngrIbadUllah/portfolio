@@ -27,6 +27,15 @@
         "solution": "I tied attendance to the active trip. Drivers can mark a child manually or scan a QR code. The scanner checks the trip roster and flags a second scan for the same child.",
         "result": "Parents can see the boarding time alongside the bus location and look back at earlier pickups and drop-offs.",
         "caption": "Raahiq’s public site introduces live tracking and the school transport service."
+      },
+      "page": {
+        "slug": "raahiq",
+        "title": "Raahiq | School Bus Tracking and Attendance — Ibad Ullah",
+        "description": "How I connected QR attendance to live bus tracking so parents can see where the bus is and when their child boarded.",
+        "cta": "Discuss a transport app",
+        "image": "",
+        "alt": "",
+        "indexable": true
       }
     },
     {
@@ -51,6 +60,15 @@
         "solution": "I requested counts from Supabase in parallel. For the timetable, I sorted today’s classes by start time and fetched the first five. A separate query brings back the three latest announcements.",
         "result": "Staff can scan four totals, check the day’s first classes and open the full schedule when they need it. The same dashboard stacks into a single column on a phone.",
         "caption": "Dashboard with sample data. The fees card shows how many records are pending."
+      },
+      "page": {
+        "slug": "campusora",
+        "title": "Campusora | School Management Dashboard — Ibad Ullah",
+        "description": "How I built a responsive school dashboard for attendance, fees and daily classes using React, TypeScript and Supabase.",
+        "cta": "Discuss a school dashboard",
+        "image": "",
+        "alt": "",
+        "indexable": true
       }
     },
     {
@@ -75,6 +93,15 @@
         "solution": "I kept interpretation and approval separate. The model extracts the request. Python checks the recipient, amount, balance and daily limit, then returns a decision and the checks behind it.",
         "result": "In the policy tests, a request for 0.001 ETH to a trusted contact passes automatically. Changing only the recipient to a new address triggers review. An invalid address is blocked.",
         "caption": "Local preview with sample data. The request shown is waiting for review. No payment was sent."
+      },
+      "page": {
+        "slug": "agent-wallet",
+        "title": "Agent Wallet | Payment Approval Prototype — Ibad Ullah",
+        "description": "How I built a testnet wallet that checks plain-English payment requests against spending rules and explains when approval is needed.",
+        "cta": "Discuss a fintech prototype",
+        "image": "",
+        "alt": "",
+        "indexable": true
       }
     },
     {
@@ -99,6 +126,15 @@
         "solution": "I split the request into service, date, time and patient details. The form clears the time when the date changes. Staff review requests on a separate appointment board.",
         "result": "Patients can look up a request by phone number, see whether it’s pending or confirmed and follow up through WhatsApp with the visit details already filled in.",
         "caption": "The clinic homepage puts appointments, phone and WhatsApp within reach on mobile."
+      },
+      "page": {
+        "slug": "dr-alaf-khan-clinic",
+        "title": "Dr. Alaf Khan Clinic | Dental Booking Website — Ibad Ullah",
+        "description": "See how patients explore dental treatments, request an appointment and check its status on a responsive clinic website.",
+        "cta": "Discuss a clinic website",
+        "image": "",
+        "alt": "",
+        "indexable": true
       }
     },
     {
@@ -123,6 +159,15 @@
         "solution": "I kept cart items separate from the checkout method. The cart combines repeated selections by dish, calculates the total from quantities and saves the basket in the browser.",
         "result": "Switching to takeaway removes the delivery charge and address field while keeping every dish. Returning in the same browser also restores the basket.",
         "caption": "The restaurant homepage gives ordering and table reservations separate starting points."
+      },
+      "page": {
+        "slug": "dream-cafe",
+        "title": "Dream Cafe | Restaurant Ordering Website — Ibad Ullah",
+        "description": "How I built an online menu, table reservations and a cart that keeps each dish when customers switch between delivery and takeaway.",
+        "cta": "Discuss a restaurant website",
+        "image": "",
+        "alt": "",
+        "indexable": true
       }
     }
   ],

@@ -1,7 +1,10 @@
-import { createRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import { Site } from './Site'
-import { request, type Snapshot } from './model'
+import { screenshots } from './screenshots'
+import { recordView } from './recordView'
+import { siteOrigin } from './publication.mjs'
+import { request, projectPath, type Snapshot } from './model'
 import './style.css'
 import './portrait.css'
 import './sections.css'
@@ -11,6 +14,7 @@ import './about.css'
 import './career.css'
 import './contact.css'
 import './recognition.css'
+import './project-page.css'
 
 const Admin = lazy(() => import('./Admin'))
 
@@ -29,6 +33,9 @@ function PortfolioPage() {
   const [snapshot, setSnapshot] = useState(initialPortfolio)
   const [failed, setFailed] = useState(false)
   const ready = snapshot !== null
+  useEffect(() => {
+    if (snapshot) recordView(snapshot.content)
+  }, [snapshot])
   useLayoutEffect(() => {
     const id = location.hash.slice(1)
     if (ready && id && !window.scrollY)
@@ -67,12 +74,35 @@ function PortfolioPage() {
 }
 
 const admin = location.pathname.replace(/\/$/, '') === '/admin'
-createRoot(document.getElementById('root')!).render(
-  admin ? (
-    <Suspense fallback={<div className="loading">Opening editor…</div>}>
-      <Admin />
-    </Suspense>
-  ) : (
-    <PortfolioPage />
-  ),
-)
+const root = document.getElementById('root')!
+const path = location.pathname.replace(/\/$/, '')
+if (path.startsWith('/projects/')) {
+  const content = initialPortfolio()?.content
+  const project = content?.projects.find((p) => projectPath(p) === path)
+  if (content && project) {
+    recordView(content, 'project:' + project.id)
+    // The case study remains readable even if a client chunk is unavailable.
+    void import('./ProjectPage').then(({ ProjectPage }) =>
+      hydrateRoot(
+        root,
+        <ProjectPage
+          content={content}
+          project={project}
+          cover={screenshots(project)}
+          canonical={siteOrigin + path}
+        />,
+      ),
+    )
+  } else {
+    createRoot(root).render(<a href="/#projects">Back to projects</a>)
+  }
+} else
+  createRoot(root).render(
+    admin ? (
+      <Suspense fallback={<div className="loading">Opening editor…</div>}>
+        <Admin />
+      </Suspense>
+    ) : (
+      <PortfolioPage />
+    ),
+  )

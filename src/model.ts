@@ -25,8 +25,26 @@ export const emptyRecognition = (): Recognition => ({
     { id: 'testimonials', title: 'Testimonials', visible: true, items: [] },
   ],
 })
-export type Portfolio = Omit<typeof defaults, 'recognition'> & { recognition?: Recognition }
-export type Project = Portfolio['projects'][number]
+export { projectPath, pageSettings, sharePreview } from './publication.mjs'
+export type ProjectPageSettings = {
+  slug: string
+  title: string
+  description: string
+  image: string
+  alt: string
+  cta: string
+  indexable: boolean
+}
+export type Project = Omit<(typeof defaults)['projects'][number], 'page'> & {
+  page?: ProjectPageSettings
+}
+export type Portfolio = Omit<typeof defaults, 'recognition' | 'projects'> & {
+  projects: Project[]
+  recognition?: Recognition
+  shareImage?: string
+  shareAlt?: string
+  analyticsEnabled?: boolean
+}
 export type Job = Portfolio['experience'][number]
 export type Skill = Portfolio['skills'][number]
 export type Section = Portfolio['sections'][number]
@@ -52,8 +70,9 @@ export const references = (content: Portfolio) =>
     [
       content.portrait,
       content.cv,
+      content.shareImage || '',
       ...(content.recognition?.groups.flatMap((g) => g.items.map((item) => item.asset)) ?? []),
-      ...content.projects.flatMap((p) => [p.image, p.mobileImage]),
+      ...content.projects.flatMap((p) => [p.image, p.mobileImage, p.page?.image || '']),
     ].filter(Boolean),
   )
 

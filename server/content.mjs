@@ -1,14 +1,15 @@
+import { pageSettings, validSlug } from '../src/publication.mjs'
 import scenes from '../src/scenes.json' with { type: 'json' }
 import defaults from '../src/defaults.json' with { type: 'json' }
 
 export const initial = { revision: 0, content: defaults }
 
 // Shared by Vite and the local server. Escape markup before inserting edited text into HTML.
-export function embed(html, snapshot) {
+export function embed(html, snapshot, metadata = snapshot.content) {
   const data = JSON.stringify(snapshot).replaceAll('<', '\\u003c')
   const tag = '<script type="application/json" id="site-data">' + data + '</script>'
   const placeholder = /<script type="application\/json" id="site-data">[\s\S]*?<\/script>/
-  if (snapshot.content?.siteTitle) {
+  if (metadata?.siteTitle) {
     const escape = (s) =>
       s
         .replaceAll('&', '&amp;')
@@ -16,14 +17,10 @@ export function embed(html, snapshot) {
         .replaceAll('>', '&gt;')
         .replaceAll('"', '&quot;')
     html = html
-      .replace(
-        /<title>.*?<\/title>/s,
-        () => '<title>' + escape(snapshot.content.siteTitle) + '</title>',
-      )
+      .replace(/<title>.*?<\/title>/s, () => '<title>' + escape(metadata.siteTitle) + '</title>')
       .replace(
         /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-        () =>
-          '<meta name="description" content="' + escape(snapshot.content.siteDescription) + '" />',
+        () => '<meta name="description" content="' + escape(metadata.siteDescription) + '" />',
       )
   }
   return placeholder.test(html)
@@ -94,9 +91,10 @@ export const namedMedia = (content) =>
   new Set(
     [
       content.cv,
+      content.shareImage,
       content.portrait,
       ...(content.recognition?.groups.flatMap((g) => g.items.map((item) => item.asset)) ?? []),
-      ...content.projects.flatMap((p) => [p.image, p.mobileImage]),
+      ...content.projects.flatMap((p) => [p.image, p.mobileImage, p.page?.image]),
     ].filter(Boolean),
   )
 export function cleanContent(input, media = []) {
@@ -203,6 +201,33 @@ export function cleanContent(input, media = []) {
     }
   })
   check(sections.length === 4, 'Keep all four section settings.')
+  const slugs = new Set()
+  function projectPage(p, key) {
+    check(
+      p.page === undefined || (p.page && typeof p.page === 'object' && !Array.isArray(p.page)),
+      'Check ' + key + ' page settings.',
+    )
+    const page = pageSettings(p)
+    const slug = text(page.slug, 72, key + ' URL')
+    check(
+      validSlug.test(slug),
+      'Use lowercase letters, numbers and single hyphens for ' + key + ' URL.',
+    )
+    check(
+      !slugs.has(slug),
+      'Another project already uses /projects/' + slug + '. Choose a different URL.',
+    )
+    slugs.add(slug)
+    return {
+      slug,
+      title: text(page.title, 80, key + ' search title', true),
+      description: text(page.description, 200, key + ' search description', true),
+      image: asset(page.image, 'sharing image'),
+      alt: text(page.alt, 140, key + ' sharing image description', !page.image),
+      cta: text(page.cta, 42, key + ' contact button', true),
+      indexable: bool(page.indexable),
+    }
+  }
   const projects = rows('projects', 60, (p, key) => {
     check(!p.mobileImage || p.image, 'Choose a desktop cover before adding a mobile screenshot.')
     return {
@@ -211,6 +236,7 @@ export function cleanContent(input, media = []) {
       summary: text(p.summary, 260, key + ' summary'),
       detail: text(p.detail, 3000, key + ' details'),
       study: caseStudy(p.study, key),
+      page: projectPage(p, key),
       stack: tags(p.stack, 16, 42, key + ' technologies'),
       url: url(p.url, key + ' project link'),
       source: url(p.source, key + ' source link'),
@@ -269,6 +295,14 @@ export function cleanContent(input, media = []) {
     github,
     linkedin,
     email,
+    shareImage: asset(input.shareImage ?? '', 'homepage sharing image'),
+    shareAlt: text(
+      input.shareAlt ?? '',
+      140,
+      'homepage sharing image description',
+      !input.shareImage,
+    ),
+    analyticsEnabled: bool(input.analyticsEnabled ?? true),
     siteTitle: text(input.siteTitle, 120, 'browser title'),
     siteDescription: text(input.siteDescription, 280, 'page description'),
     technologies: tags(input.technologies, 20, 32, 'technology strip'),

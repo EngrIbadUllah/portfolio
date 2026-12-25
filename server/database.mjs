@@ -11,7 +11,7 @@ export function check(test, status, message) {
   if (!test) throw new HttpError(status, message)
 }
 
-// Keep the three document collections independent. Content, its version history and
+// Keep the document collections independent. Content, its version history and
 // attachment references share a transaction. Public requests never load the inbox.
 const readOptions = { access: 'private', useCache: false }
 const createOptions = { access: 'private', addRandomSuffix: false, allowOverwrite: false }
@@ -28,6 +28,7 @@ export function versionTag(tag) {
 export const records = {
   async read(collection) {
     const result = await files.read('records/' + collection + '.json')
+    if (!result && collection === 'analytics') return { value: { days: [] }, etag: null }
     check(
       result?.statusCode === 200 && result.blob.etag,
       503,
@@ -36,6 +37,16 @@ export const records = {
     return { etag: versionTag(result.blob.etag), value: await new Response(result.stream).json() }
   },
   async replace(collection, value, etag) {
+    if (!etag && collection === 'analytics') {
+      // First view creates the optional record. A concurrent winner triggers the normal retry.
+      try {
+        await files.write('records/analytics.json', JSON.stringify(value), 'application/json')
+      } catch (error) {
+        if ((await records.read('analytics')).etag) throw new BlobPreconditionFailedError()
+        throw error
+      }
+      return
+    }
     if (!etag) throw new Error('Missing version')
     await put('records/' + collection + '.json', JSON.stringify(value), {
       access: 'private',

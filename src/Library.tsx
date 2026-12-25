@@ -37,9 +37,10 @@ const size = (bytes: number) =>
 function locationOf(content: Portfolio, id: string) {
   const used: string[] = []
   if (content.portrait === id) used.push('Portrait')
+  if (content.shareImage === id) used.push('Homepage sharing image')
   if (content.cv === id) used.push('CV')
   for (const project of content.projects)
-    if (project.image === id || project.mobileImage === id)
+    if (project.image === id || project.mobileImage === id || project.page?.image === id)
       used.push(project.title || 'Untitled project')
   for (const group of content.recognition?.groups ?? [])
     for (const item of group.items)

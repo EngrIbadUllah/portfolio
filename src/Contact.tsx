@@ -36,11 +36,11 @@ function CopyEmail({ email }: { email: string }) {
   )
 }
 
-function MessageForm({ preview }: { preview: boolean }) {
+function MessageForm({ preview, prompt }: { preview: boolean; prompt: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
-  const [length, setLength] = useState(0)
+  const [length, setLength] = useState(prompt.length)
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -86,6 +86,8 @@ function MessageForm({ preview }: { preview: boolean }) {
       }
       if (response.receipt) void notifyOwner(response.receipt, note)
       form.reset()
+      const message = form.elements.namedItem('message')
+      if (message instanceof HTMLTextAreaElement) message.value = ''
       setLength(0)
       setSent(true)
     } catch {
@@ -147,6 +149,7 @@ function MessageForm({ preview }: { preview: boolean }) {
         </span>
         <textarea
           name="message"
+          defaultValue={prompt}
           placeholder="What would you like to work on?"
           maxLength={2000}
           required
@@ -200,6 +203,11 @@ export function Contact({
   index: number
   preview: boolean
 }) {
+  const projectId = new URLSearchParams(location.search).get('project')
+  const project = !preview && c.projects.find((p) => p.visible && p.id === projectId)
+  const prompt = project
+    ? 'Hi ' + c.name + ', I’d like to discuss a project similar to ' + project.title + '. '
+    : ''
   return (
     <section
       className="contact-layout"
@@ -237,7 +245,7 @@ export function Contact({
           </div>
         )}
       </div>
-      {c.email && <MessageForm key={c.email} preview={preview} />}
+      {c.email && <MessageForm key={c.email} preview={preview} prompt={prompt} />}
     </section>
   )
 }

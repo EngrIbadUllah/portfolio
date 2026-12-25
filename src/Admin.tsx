@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, type FormEvent, type ReactNode } from 'react'
 import {
+  ChartColumn,
   Award,
   ArrowLeft,
   ArrowUpRight,
@@ -46,6 +47,8 @@ import { Site } from './Site'
 import { ProjectArt } from './Projects'
 import { ListsEditor } from './ListsEditor'
 import { RecognitionEditor } from './RecognitionEditor'
+import { Analytics } from './Analytics'
+import { HomeSharing } from './SharingFields'
 import { Library } from './Library'
 import { Assets } from './Assets'
 import { Fields } from './Fields'
@@ -56,6 +59,7 @@ import './admin.css'
 const profile = '/ibad.png'
 const routes = [
   ['overview', 'Overview', LayoutDashboard, 'Your portfolio at a glance.'],
+  ['analytics', 'Analytics', ChartColumn, 'Visits, project views and traffic sources.'],
   ['messages', 'Messages', InboxIcon, 'Private messages from your contact form.'],
   ['home', 'Home', PanelTop, 'Choose a portrait background and edit your introduction and roles.'],
   [
@@ -486,7 +490,12 @@ function Editor({ initial, logout }: { initial: Snapshot; logout: () => void }) 
       },
       portrait: has(d.portrait) ? d.portrait : '',
       cv: has(d.cv) ? d.cv : '',
-      projects: d.projects.map((p) => {
+      ...(!has(d.shareImage || '') && { shareImage: '', shareAlt: '' }),
+      projects: d.projects.map((project) => {
+        const p =
+          project.page?.image && !has(project.page.image)
+            ? { ...project, page: { ...project.page, image: '', alt: '' } }
+            : project
         if (!has(p.image)) return { ...p, image: '', alt: '', mobileImage: '', mobileAlt: '' }
         return has(p.mobileImage) ? p : { ...p, mobileImage: '', mobileAlt: '' }
       }),
@@ -721,6 +730,7 @@ function Editor({ initial, logout }: { initial: Snapshot; logout: () => void }) 
                 )}
                 {['projects', 'experience', 'skills'].includes(page) && (
                   <ListsEditor
+                    saved={stored.content}
                     section={page as 'projects' | 'experience' | 'skills'}
                     content={draft}
                     update={update}
@@ -729,6 +739,14 @@ function Editor({ initial, logout }: { initial: Snapshot; logout: () => void }) 
                 )}
                 {['home', 'about', 'contact', 'layout', 'skills'].includes(page) && (
                   <Fields page={page} content={draft} update={update} />
+                )}
+                {page === 'analytics' && <Analytics content={draft} update={update} />}
+                {page === 'layout' && (
+                  <HomeSharing
+                    content={draft}
+                    update={update}
+                    choosePhoto={(fn) => choose('photo', fn)}
+                  />
                 )}
                 {page === 'recognition' && (
                   <RecognitionEditor

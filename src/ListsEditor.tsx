@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowDown,
+  ArrowUpRight,
   ArrowUp,
   BookOpen,
   Braces,
@@ -20,7 +21,20 @@ import {
   Wrench,
   X,
 } from 'lucide-react'
-import { mediaUrl, type Job, type Portfolio, type Project, type Skill } from './model'
+import { projectSlug, siteOrigin, validSlug } from './publication.mjs'
+import { SharingCard, SharingImage } from './SharingFields'
+import {
+  mediaUrl,
+  pageSettings,
+  projectPath,
+  sharePreview,
+  type Job,
+  type Portfolio,
+  type Project,
+  type ProjectPageSettings,
+  type Skill,
+} from './model'
+import { ProjectPreview } from './ProjectPreview'
 import { ProjectArt, ProjectDialog, screenshots } from './Projects'
 import './lists.css'
 
@@ -28,6 +42,7 @@ type ChoosePhoto = (onSelect: (id: string) => void) => void
 type ListsProps = {
   section: 'projects' | 'experience' | 'skills'
   content: Portfolio
+  saved: Portfolio
   update: (changes: Partial<Portfolio>) => void
   choosePhoto: ChoosePhoto
 }
@@ -305,13 +320,144 @@ function StudyFields({ item, patch }: Fields<Project>) {
   )
 }
 
-type ProjectEditorProps = Fields<Project> & { choosePhoto: ChoosePhoto }
+function slugWarning(item: Project, projects: Project[]) {
+  const slug = item.page?.slug?.trim() ?? ''
+  if (slug && !validSlug.test(slug)) {
+    return 'Use lowercase letters, numbers and single hyphens between words.'
+  }
+  const path = projectPath(item)
+  if (projects.some((other) => other.id !== item.id && projectPath(other) === path))
+    return 'Another project uses this address. Choose a different slug.'
+  return ''
+}
+
+type ProjectEditorProps = Fields<Project> & Pick<ListsProps, 'choosePhoto' | 'content' | 'saved'>
+function ProjectSharing({ item, patch, choosePhoto, content, saved }: ProjectEditorProps) {
+  const hint = useId()
+  const page: ProjectPageSettings = pageSettings(item)
+  const slug = item.page?.slug ?? ''
+  const change = (values: Partial<typeof page>) => patch({ page: { ...page, slug, ...values } })
+  const warning = slugWarning(item, content.projects)
+  const path = projectPath(item)
+  const published = saved.projects.find((p) => p.id === item.id && p.visible)
+  const visible = item.visible && content.sections.some((s) => s.id === 'projects' && s.visible)
+  const isLive =
+    visible &&
+    !warning &&
+    published &&
+    projectPath(published) === path &&
+    saved.sections.some((s) => s.id === 'projects' && s.visible)
+  const defaultTitle = [item.title.trim(), content.name.trim()].filter(Boolean).join(' — ')
+  const shot = screenshots(item)
+  return (
+    <div className="sharing-layout">
+      <div className="sharing-inputs">
+        <div className="sharing-slug">
+          <label className="le-field">
+            <span>
+              Page slug <span aria-hidden="true">(optional)</span>
+            </span>
+            <input
+              maxLength={72}
+              value={slug}
+              placeholder={projectSlug({ ...item, page: undefined })}
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-invalid={!!warning}
+              aria-describedby={hint}
+              onChange={(e) => change({ slug: e.target.value })}
+            />
+          </label>
+          {!warning && (
+            <span className="sharing-url">
+              {siteOrigin}
+              {path}
+            </span>
+          )}
+          <small id={hint} className={warning ? 'le-danger' : ''}>
+            {warning ||
+              (!visible
+                ? 'Show this project and the Projects section to publish its page.'
+                : published && path !== projectPath(published)
+                  ? 'Saving this slug changes the public address. Update links you’ve shared.'
+                  : 'Leave blank for an automatic address. Use lowercase words separated by hyphens.')}
+          </small>
+        </div>
+        <Field
+          label="SEO title"
+          max={80}
+          value={page.title}
+          change={(title) => change({ title })}
+          hint={defaultTitle}
+          optional
+        />
+        <Field
+          label="SEO description"
+          max={200}
+          rows={3}
+          value={page.description}
+          change={(description) => change({ description })}
+          hint={item.summary}
+          optional
+        />
+        <Field
+          label="Contact button label"
+          max={42}
+          value={page.cta}
+          change={(cta) => change({ cta })}
+          hint="Discuss a similar project"
+          optional
+        />
+        <div className="le-study-state">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={page.indexable}
+            onClick={() => change({ indexable: !page.indexable })}
+          >
+            <span aria-hidden="true" />
+            Allow search indexing
+          </button>
+          <small>
+            {page.indexable
+              ? 'Published pages appear in the sitemap and can be indexed by search engines.'
+              : 'This removes the page from the sitemap and requests no indexing. Anyone with the link can still open a published page.'}
+          </small>
+        </div>
+      </div>
+      <div>
+        <div className="sharing-preview-head">
+          <span className="le-caption">Sharing preview</span>
+          {isLive && (
+            <a href={siteOrigin + path} target="_blank" rel="noopener noreferrer">
+              Open published page <ArrowUpRight size={15} aria-hidden="true" />
+            </a>
+          )}
+        </div>
+        <SharingCard
+          title={page.title.trim() || defaultTitle}
+          description={page.description.trim() || item.summary}
+          src={sharePreview(item)}
+          alt={page.image ? page.alt : shot?.alt || ''}
+        />
+        <SharingImage
+          image={page.image}
+          alt={page.alt}
+          choosePhoto={choosePhoto}
+          fallback={shot ? 'the project screenshot' : 'the portfolio artwork'}
+          change={(image, alt) => change({ image, alt })}
+        />
+      </div>
+    </div>
+  )
+}
+
 function ProjectFields(props: ProjectEditorProps) {
   const { item } = props
   const [tab, setTab] = useState(0)
   const [preview, setPreview] = useState(false)
   const id = useId()
-  const labels = ['Project', 'Case study']
+  const labels = ['Project', 'Case study', 'SEO & sharing']
   return (
     <>
       <div className="le-project-tools">
@@ -328,15 +474,14 @@ function ProjectFields(props: ProjectEditorProps) {
               onClick={() => setTab(index)}
               onKeyDown={(e) => {
                 if (e.altKey || e.ctrlKey || e.metaKey) return
-                const next =
-                  e.key === 'Home'
-                    ? 0
-                    : e.key === 'End'
-                      ? 1
-                      : e.key === 'ArrowLeft' || e.key === 'ArrowRight'
-                        ? 1 - index
-                        : null
-                if (next === null) return
+                const n = labels.length
+                const next = {
+                  Home: 0,
+                  End: n - 1,
+                  ArrowLeft: (index + n - 1) % n,
+                  ArrowRight: (index + 1) % n,
+                }[e.key]
+                if (next === undefined) return
                 e.preventDefault()
                 setTab(next)
                 document.getElementById(id + '-tab-' + next)?.focus()
@@ -352,7 +497,8 @@ function ProjectFields(props: ProjectEditorProps) {
           onClick={() => setPreview(true)}
           aria-haspopup="dialog"
         >
-          <Eye size={15} aria-hidden="true" /> Preview case study
+          <Eye size={15} aria-hidden="true" />{' '}
+          {tab === 2 ? 'Preview project page' : 'Preview case study'}
         </button>
       </div>
       {labels.map((label, index) => (
@@ -366,21 +512,31 @@ function ProjectFields(props: ProjectEditorProps) {
         >
           {index === 0 ? (
             <ProjectBasics {...props} />
-          ) : (
+          ) : index === 1 ? (
             <StudyFields item={item} patch={props.patch} />
+          ) : (
+            tab === index && <ProjectSharing {...props} />
           )}
         </div>
       ))}
       {preview &&
         createPortal(
-          <ProjectDialog
-            project={{
-              ...item,
-              title: item.title.trim() || 'Untitled project',
-              study: { ...emptyStudy, ...item.study, enabled: true },
-            }}
-            close={() => setPreview(false)}
-          />,
+          tab === 2 ? (
+            <ProjectPreview
+              content={props.content}
+              project={item}
+              close={() => setPreview(false)}
+            />
+          ) : (
+            <ProjectDialog
+              project={{
+                ...item,
+                title: item.title.trim() || 'Untitled project',
+                study: { ...emptyStudy, ...item.study, enabled: true },
+              }}
+              close={() => setPreview(false)}
+            />
+          ),
           document.body,
         )}
     </>
@@ -856,7 +1012,7 @@ function invalidURL(value: string) {
   }
 }
 
-export function ListsEditor({ section, content, update, choosePhoto }: ListsProps) {
+export function ListsEditor({ section, content, saved, update, choosePhoto }: ListsProps) {
   if (section === 'experience')
     return (
       <Collection<Job>
@@ -939,6 +1095,8 @@ export function ListsEditor({ section, content, update, choosePhoto }: ListsProp
         incomplete:
           missing(item.title, item.category, item.summary, item.detail) ||
           (!!item.study?.enabled && studyProgress(item.study) < studyFields.length) ||
+          (!!item.page?.image && missing(item.page.alt)) ||
+          !!slugWarning(item, content.projects) ||
           (!!item.image && missing(item.alt)) ||
           (!!item.mobileImage && missing(item.mobileAlt)) ||
           (!!item.url && missing(item.link)) ||
@@ -947,7 +1105,9 @@ export function ListsEditor({ section, content, update, choosePhoto }: ListsProp
           item.stack.length > 16 ||
           item.stack.some((t) => t.length > 42),
       })}
-      edit={(props) => <ProjectFields {...props} choosePhoto={choosePhoto} />}
+      edit={(props) => (
+        <ProjectFields {...props} choosePhoto={choosePhoto} content={content} saved={saved} />
+      )}
     />
   )
 }

@@ -283,7 +283,7 @@
   margin-top: clamp(25px, 2.65vw, 44px);
 }
 .project-actions a,
-.project-actions button {
+.project-actions :is(button, .project-page-link) {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -293,29 +293,30 @@
     sans-serif;
   letter-spacing: -0.024em;
 }
-.project-actions button {
+.project-actions :is(button, .project-page-link) {
   padding: 0 clamp(19px, 1.65vw, 26px);
   min-height: clamp(46px, 3.55vw, 56px);
   border-radius: 40px;
+  border-bottom: 0;
   background: var(--ink);
   color: var(--bg);
   gap: 14px;
 }
-.project-actions button:is(:hover, :focus-visible) {
+.project-actions :is(button, .project-page-link):is(:hover, :focus-visible) {
   background: var(--accent);
 }
-.project-actions button:hover svg {
+.project-actions :is(button, .project-page-link):hover svg {
   transform: translate(2px, 2px);
 }
-.project-actions a {
+.project-actions a:not(.project-page-link) {
   padding: 9px 0 6px;
   border-bottom: 1px solid var(--line);
 }
-.project-actions a:hover {
+.project-actions a:not(.project-page-link):hover {
   color: var(--purple);
   border-color: currentColor;
 }
-.project-actions a:hover svg {
+.project-actions a:not(.project-page-link):hover svg {
   transform: translate(2px, -2px);
 }
 .project-rail {
@@ -696,7 +697,7 @@
     height: 36px;
     width: 36px;
   }
-  .project-actions button {
+  .project-actions :is(button, .project-page-link) {
     padding-inline: 15px;
     gap: 8px;
   }

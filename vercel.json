@@ -7,7 +7,7 @@
   "redirects": [
     {
       "source": "/project/:slug",
-      "destination": "/#projects",
+      "destination": "/projects/:slug",
       "permanent": true
     }
   ],
@@ -41,6 +41,14 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/projects/:slug",
+      "destination": "/api/service?route=/projects/:slug"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/service?route=/sitemap.xml"
+    },
     {
       "source": "/",
       "destination": "/api/service?route=/"

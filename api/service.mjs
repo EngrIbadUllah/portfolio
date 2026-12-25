@@ -5,6 +5,7 @@ import { InboxError } from '../server/validate-contact.mjs'
 import { receive, messages, manageMessage, reportDelivery } from '../server/inbox.mjs'
 import { upload, download, removeMedia } from '../server/media.mjs'
 import { page } from '../server/page.mjs'
+import { visit, analytics } from '../server/analytics.mjs'
 
 function json(value, status = 200, cookie) {
   return Response.json(value, { status, headers: cookie ? { 'Set-Cookie': cookie } : {} })
@@ -46,8 +47,11 @@ async function route(req) {
   const path = url.pathname === '/api/service' ? url.searchParams.get('route') || '' : url.pathname
   const id = session(req)
   if (req.method === 'GET' || req.method === 'HEAD') {
-    if (['/', '/index.html', '/admin', '/admin/'].includes(path))
-      return page(path.startsWith('/admin'))
+    if (
+      ['/', '/index.html', '/admin', '/admin/', '/sitemap.xml'].includes(path) ||
+      path.startsWith('/projects/')
+    )
+      return page(path)
     if (path === '/api/portfolio') return json(publicSnapshot((await read('portfolio')).state))
     if (path === '/ibad.png' || path === '/Ibad_Ullah_CV.pdf' || path.startsWith('/api/media/'))
       return download(path, id)
@@ -56,6 +60,7 @@ async function route(req) {
       return json({ configured: true, snapshot: (await read('portfolio')).state })
     }
     check(await authorized(id), 401, 'Sign in to Studio.')
+    if (path === '/api/analytics') return json(await analytics())
     if (path === '/api/history') return json((await read('portfolio')).history)
     if (path === '/api/media') return json((await read('portfolio')).media)
     if (path === '/api/messages') return json(await messages())
@@ -68,6 +73,10 @@ async function route(req) {
     403,
     'Use the portfolio website to submit this form.',
   )
+  if (path === '/api/visit') {
+    await visit(req, id, await bodyOf(req, 512))
+    return new Response(null, { status: 204 })
+  }
   if (path === '/api/contact/status') return json(await reportDelivery(await bodyOf(req, 1024)))
   if (path === '/api/contact') return json(await receive(await bodyOf(req, 16384)), 201)
   if (path === '/api/logout') return json({ ok: true }, 200, await logout(id))

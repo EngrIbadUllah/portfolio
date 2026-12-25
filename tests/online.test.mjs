@@ -17,9 +17,10 @@ beforeEach(() => {
   docs = structuredClone({
     owner,
     portfolio: { state: initial, history: [], media: [] },
+    analytics: { days: [] },
     inbox: { entries: [], recent: [] },
   })
-  versions = { owner: 1, inbox: 1, portfolio: 1 }
+  versions = { owner: 1, inbox: 1, portfolio: 1, analytics: 1 }
   storage = new Map()
   records.read = async (key) => ({ value: structuredClone(docs[key]), etag: versions[key] })
   records.replace = async (key, data, etag) => {
@@ -410,4 +411,199 @@ test('Recognition validates group identity, required fields, links, files and li
   await reject(section.groups)
   quotes.items.pop()
   assert.equal((await saveRecognition(cookie, 0, section)).status, 200)
+})
+
+test('Published project URLs serve the full story, canonical metadata and share cards', async () => {
+  const sitemap = await call('/sitemap.xml')
+  assert.equal(sitemap.status, 200)
+  assert.match(sitemap.headers.get('content-type'), /xml/)
+  const xml = await sitemap.text()
+  assert(xml.includes('<loc>' + site + '/</loc>'))
+  for (const [id, slug] of [
+    ['raahiq', 'raahiq'],
+    ['campus', 'campusora'],
+  ]) {
+    const project = initial.content.projects.find((p) => p.id === id)
+    const path = '/projects/' + slug
+    const response = await call(path)
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('content-type'), /text\/html/)
+    const html = await response.text()
+    const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1]
+    assert(main?.includes(project.title))
+    assert(main.includes(project.study.challenge))
+    assert(main.includes(project.study.solution))
+    assert(main.includes(project.study.result))
+    assert(html.includes('rel="canonical" href="' + site + path + '"'))
+    assert(html.includes('property="og:url" content="' + site + path + '"'))
+    assert(html.includes('property="og:image" content="' + site + '/social/' + id + '.jpg'))
+    assert.match(html, /name="twitter:card" content="summary_large_image"/)
+    assert(xml.includes('<loc>' + site + path + '</loc>'))
+  }
+  assert.equal((await call('/projects/not-a-real-project')).status, 404)
+})
+
+test('Studio edits validate slugs, escape SEO fields and distinguish noindex from hidden projects', async () => {
+  const cookie = await signIn()
+  const content = structuredClone(initial.content)
+  const save = (revision) => call('/api/save', { cookie, body: { revision, content } })
+  const project = content.projects.find((p) => p.id === 'raahiq')
+  project.page = {
+    slug: 'school-transport',
+    title: 'Routing </title><script>test()</script>',
+    description: 'Routes "A" & "B"',
+    cta: 'Discuss school transport',
+    image: '',
+    alt: '',
+    indexable: true,
+  }
+  for (const slug of ['campusora', 'two--hyphens', 'Bad URL', 'a/b', 'a'.repeat(73)]) {
+    project.page.slug = slug
+    assert.equal((await save(0)).status, 400)
+  }
+  project.page.slug = 'school-transport'
+  project.study.enabled = false
+  project.study.challenge = 'Do not publish this draft'
+  assert.equal((await save(0)).status, 200)
+  const path = '/projects/school-transport'
+  const renamed = await call('/projects/raahiq')
+  assert.equal(renamed.status, 307)
+  assert.equal(renamed.headers.get('location'), site + path)
+  const sitemap = async () => (await call('/sitemap.xml')).text()
+  const xml = await sitemap()
+  assert(xml.includes(site + path))
+  assert(!xml.includes(site + '/projects/raahiq'))
+  const html = await (await call(path)).text()
+  assert(!html.includes('<script>test()</script>'))
+  assert(html.includes('Routing &lt;/title&gt;&lt;script&gt;test()&lt;/script&gt;'))
+  assert(html.includes('Routes &quot;A&quot; &amp; &quot;B&quot;'))
+  assert(html.includes(project.page.cta))
+  assert(!html.includes(project.study.challenge))
+  assert(html.includes(project.detail))
+
+  project.page.indexable = false
+  assert.equal((await save(1)).status, 200)
+  const unlisted = await call(path)
+  assert.equal(unlisted.status, 200)
+  const header = unlisted.headers.get('x-robots-tag') || ''
+  const markup = await unlisted.text()
+  assert(/noindex/i.test(header) || /<meta name="robots" content="noindex/i.test(markup))
+  assert(!(await sitemap()).includes(site + path))
+
+  project.visible = false
+  project.page.indexable = true
+  assert.equal((await save(2)).status, 200)
+  assert.equal((await call(path)).status, 404)
+  assert(!(await sitemap()).includes(site + path))
+  assert.equal((await call('/projects/raahiq')).status, 404)
+  assert(!(await (await call('/projects/campusora')).text()).includes(project.page.cta))
+  project.visible = true
+  content.sections.find((section) => section.id === 'projects').visible = false
+  assert.equal((await save(3)).status, 200)
+  assert.equal((await call(path)).status, 404)
+  assert.equal((await call('/projects/campusora')).status, 404)
+  assert(!(await sitemap()).includes('/projects/'))
+})
+
+test('Analytics count anonymous views separately from visits and expose daily totals only to the owner', async () => {
+  const cookie = await signIn()
+  const view = { page: 'home', device: 'Desktop', source: 'Direct' }
+  const submit = (patch, options = {}) =>
+    call('/api/visit', { ...options, body: { ...view, ...patch } })
+  assert.equal((await call('/api/analytics')).status, 401)
+  assert.equal((await submit({}, { headers: { origin: 'https://example.org' } })).status, 403)
+  for (const patch of [
+    { page: 'project:missing' },
+    { page: 'admin' },
+    { device: 'unknown' },
+    { source: 'https://example.org' },
+  ]) {
+    assert.equal((await submit(patch)).status, 400)
+  }
+  for (const options of [
+    { cookie },
+    { headers: { dnt: '1' } },
+    { headers: { 'sec-gpc': '1' } },
+    { headers: { 'user-agent': 'ExampleBot' } },
+  ]) {
+    assert.equal((await submit({}, options)).status, 204)
+  }
+  assert.deepEqual(docs.analytics.days, [])
+
+  assert.equal((await submit({})).status, 204)
+  assert.equal((await submit({ page: 'project:raahiq', source: null })).status, 204)
+  const response = await call('/api/analytics', { cookie })
+  assert.equal(response.status, 200)
+  const { today, days } = await response.json()
+  assert.deepEqual(days, [
+    {
+      date: today,
+      visits: 1,
+      views: 2,
+      pages: { home: 1, 'project:raahiq': 1 },
+      devices: { Desktop: 2 },
+      sources: { Direct: 1 },
+    },
+  ])
+  const save = await call('/api/save', {
+    cookie,
+    body: { revision: 0, content: { ...initial.content, analyticsEnabled: false } },
+  })
+  assert.equal(save.status, 200)
+  assert.equal((await submit({})).status, 204)
+  assert.deepEqual(docs.analytics.days, days)
+})
+
+test('Social images use visible media, survive restores, and respect hidden projects', async () => {
+  const cookie = await signIn()
+  const upload = await call('/api/media', {
+    cookie,
+    headers: { 'content-type': 'image/png', 'x-file-name': 'social.png' },
+    raw: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  })
+  const image = (await upload.json()).id
+  const path = '/api/media/' + image
+  const content = structuredClone(initial.content)
+  const project = content.projects[0]
+  const save = (revision) => call('/api/save', { cookie, body: { content, revision } })
+  project.page.image = image
+  assert.equal((await save(0)).status, 400)
+  project.page.alt = 'Raahiq artwork'
+  assert.equal((await save(0)).status, 200)
+  assert.equal((await call(path)).status, 200)
+  assert(
+    (await (await call('/projects/raahiq')).text()).includes(
+      'property="og:image" content="' + site + path + '"',
+    ),
+  )
+  project.visible = false
+  assert.equal((await save(1)).status, 200)
+  assert.equal((await call(path)).status, 404)
+  assert.equal((await call('/api/media/delete', { cookie, body: { id: image } })).status, 409)
+  content.shareImage = image
+  content.shareAlt = 'New homepage artwork'
+  assert.equal((await save(2)).status, 200)
+  const html = await (await call('/')).text()
+  assert(html.includes('property="og:image" content="' + site + path + '"'))
+  assert(html.includes('name="twitter:image:alt" content="New homepage artwork"'))
+  const history = await (await call('/api/history', { cookie })).json()
+  assert.equal(
+    (await call('/api/save', { cookie, body: { revision: 3, content: history[0].content } }))
+      .status,
+    200,
+  )
+  assert.equal((await call(path)).status, 404)
+})
+
+test('Daily reports discard days outside the rolling UTC window', async () => {
+  const { windowOf } = await import('../server/analytics.mjs')
+  const now = Date.UTC(2026, 11, 31, 23, 59, 59)
+  const day = (offset) => ({ date: new Date(now + offset * 86400000).toISOString().slice(0, 10) })
+  assert.deepEqual(windowOf([-90, -89, -1, 0, 1].map(day), now), {
+    today: '2026-12-31',
+    days: [day(-89), day(-1), day(0)],
+  })
 })
