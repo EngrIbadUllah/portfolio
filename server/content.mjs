@@ -4,6 +4,22 @@ import defaults from '../src/defaults.json' with { type: 'json' }
 
 export const initial = { revision: 0, content: defaults }
 
+// Give pre-page revisions their own editable metadata. Never reorder projects,
+// write during a read, or reapply defaults to fields the owner cleared.
+function withPage(project) {
+  if (project.page !== undefined) return project
+  const original = defaults.projects.find(
+    (p) => p.id === project.id && p.title === project.title && p.summary === project.summary,
+  )
+  return { ...project, page: original ? { ...original.page } : pageSettings(project) }
+}
+export function studioSnapshot(state) {
+  return {
+    ...state,
+    content: { ...state.content, projects: state.content.projects.map(withPage) },
+  }
+}
+
 // Shared by Vite and the local server. Escape markup before inserting edited text into HTML.
 export function embed(html, snapshot, metadata = snapshot.content) {
   const data = JSON.stringify(snapshot).replaceAll('<', '\\u003c')
@@ -207,7 +223,7 @@ export function cleanContent(input, media = []) {
       p.page === undefined || (p.page && typeof p.page === 'object' && !Array.isArray(p.page)),
       'Check ' + key + ' page settings.',
     )
-    const page = pageSettings(p)
+    const page = pageSettings(withPage(p))
     const slug = text(page.slug, 72, key + ' URL')
     check(
       validSlug.test(slug),
@@ -317,7 +333,8 @@ export function cleanContent(input, media = []) {
     ...(input.recognition !== undefined && { recognition: recognition(input.recognition) }),
   }
 }
-export function publicSnapshot({ revision, content: c }) {
+export function publicSnapshot(state) {
+  const { revision, content: c } = studioSnapshot(state)
   const { recognition, ...rest } = c
   const groups = recognition?.visible
     ? recognition.groups

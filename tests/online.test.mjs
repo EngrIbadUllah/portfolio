@@ -607,3 +607,25 @@ test('Daily reports discard days outside the rolling UTC window', async () => {
     days: [day(-89), day(-1), day(0)],
   })
 })
+
+test('Legacy projects inherit editable SEO without overwriting a live reorder or cleared overrides', async () => {
+  const original = docs.portfolio.state.content.projects
+  original.unshift(original.splice(1, 1)[0])
+  for (const p of original) delete p.page
+  const before = structuredClone(docs.portfolio.state)
+  const cookie = await signIn()
+  const { snapshot } = await (await call('/api/session', { cookie })).json()
+  const project = snapshot.content.projects[0]
+  assert.equal(project.id, 'campus')
+  assert.equal(project.page.slug, 'campusora')
+  const page = await (await call('/projects/campusora')).text()
+  assert(page.includes(project.page.title))
+  assert(page.includes(project.page.cta))
+  assert.deepEqual(docs.portfolio.state, before)
+  project.page.title = ''
+  project.page.cta = ''
+  assert.equal((await call('/api/save', { cookie, body: snapshot })).status, 200)
+  const after = await (await call('/api/portfolio')).json()
+  assert.equal(after.content.projects[0].page.title, '')
+  assert.equal(after.content.projects[0].page.cta, '')
+})

@@ -1,6 +1,6 @@
 import { session, authorized, login, logout } from '../server/auth.mjs'
 import { check, HttpError, read, update } from '../server/database.mjs'
-import { cleanContent, publicSnapshot } from '../server/content.mjs'
+import { cleanContent, publicSnapshot, studioSnapshot } from '../server/content.mjs'
 import { InboxError } from '../server/validate-contact.mjs'
 import { receive, messages, manageMessage, reportDelivery } from '../server/inbox.mjs'
 import { upload, download, removeMedia } from '../server/media.mjs'
@@ -57,11 +57,11 @@ async function route(req) {
       return download(path, id)
     if (path === '/api/session') {
       if (!(await authorized(id))) return json({ configured: !!process.env.BLOB_READ_WRITE_TOKEN })
-      return json({ configured: true, snapshot: (await read('portfolio')).state })
+      return json({ configured: true, snapshot: studioSnapshot((await read('portfolio')).state) })
     }
     check(await authorized(id), 401, 'Sign in to Studio.')
     if (path === '/api/analytics') return json(await analytics())
-    if (path === '/api/history') return json((await read('portfolio')).history)
+    if (path === '/api/history') return json((await read('portfolio')).history.map(studioSnapshot))
     if (path === '/api/media') return json((await read('portfolio')).media)
     if (path === '/api/messages') return json(await messages())
     throw new HttpError(404, 'Page not found.')
@@ -82,7 +82,7 @@ async function route(req) {
   if (path === '/api/logout') return json({ ok: true }, 200, await logout(id))
   if (path === '/api/login') {
     const cookie = await login(await bodyOf(req, 2048), id, false)
-    return json((await read('portfolio')).state, 200, cookie)
+    return json(studioSnapshot((await read('portfolio')).state), 200, cookie)
   }
   check(await authorized(id), 401, 'Session expired. Sign in again in another tab and retry.')
   if (path === '/api/media') return json(await upload(req, id), 201)
